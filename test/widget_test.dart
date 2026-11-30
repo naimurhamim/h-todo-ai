@@ -1111,4 +1111,66 @@ void main() {
     final savedReminder = await storage.loadReminderSettings();
     expect(savedReminder.notificationSound, 'chime');
   });
+
+  testWidgets(
+      'API Key Guidebook shows deep English steps by default, switches providers, and toggles Bengali cleanly',
+      (WidgetTester tester) async {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    tester.view.physicalSize = const Size(390, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues({});
+
+    await tester.pumpWidget(
+      HTodoApp(
+        storage: StorageService(),
+        notifications: NotificationService(),
+        cloudBackup: CloudBackupService.disabled(),
+        securityService: SecurityService.disabled(),
+        autoCheckUpdates: false,
+        skipSplash: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('Profile').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('AI API Keys'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('API Key Guidebook'));
+    await tester.pumpAndSettle();
+
+    // English default + Groq selected first.
+    expect(find.text('Select a provider'), findsOneWidget);
+    expect(find.text('Open Groq Console (console.groq.com/keys)'), findsOneWidget);
+    expect(find.textContaining('gsk_...'), findsWidgets);
+
+    // Switch to Gemini.
+    await tester.tap(find.text('Gemini'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Open Google AI Studio (aistudio.google.com/app/apikey)'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('AIza...'), findsWidgets);
+
+    // Switch to OpenRouter.
+    await tester.tap(find.text('OpenRouter'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Open OpenRouter Keys (openrouter.ai/keys)'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('sk-or-...'), findsWidgets);
+
+    // Toggle Bengali mode cleanly.
+    await tester.tap(find.text('বাংলা'));
+    await tester.pumpAndSettle();
+    expect(find.text('প্রোভাইডার বেছে নিন'), findsOneWidget);
+    expect(find.textContaining('OpenRouter খুলুন'), findsWidgets);
+  });
 }

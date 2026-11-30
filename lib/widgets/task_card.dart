@@ -155,14 +155,14 @@ class _TaskCardState extends State<TaskCard> {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: colors.warning.withValues(alpha: 0.14),
+                              color: colors.surfaceSubtle,
                               borderRadius:
                                   BorderRadius.circular(AppRadius.pill),
                             ),
                             child: Text(
                               'Incomplete',
                               style: textTheme.labelSmall?.copyWith(
-                                color: colors.warning,
+                                color: colors.textSecondary,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -305,15 +305,15 @@ class _TaskCardState extends State<TaskCard> {
         },
         background: _SwipeActionBackdrop(
           alignment: Alignment.centerLeft,
-          color: colors.textPrimary.withValues(alpha: 0.12),
-          foreground: colors.textPrimary,
+          color: colors.primarySoft,
+          foreground: colors.primary,
           icon: Icons.check_circle_rounded,
           label: 'Complete',
         ),
         secondaryBackground: _SwipeActionBackdrop(
           alignment: Alignment.centerRight,
-          color: colors.warning.withValues(alpha: 0.18),
-          foreground: colors.warning,
+          color: colors.textSecondary.withValues(alpha: 0.16),
+          foreground: colors.textSecondary,
           icon: Icons.history_toggle_off_rounded,
           label: 'Incomplete',
         ),
