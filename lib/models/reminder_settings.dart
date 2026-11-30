@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Dual-reminder notification preferences and theme choice.
+/// Dual-reminder notification preferences, alert tone, and theme choice.
 @immutable
 class ReminderSettings {
   const ReminderSettings({
@@ -10,7 +10,24 @@ class ReminderSettings {
     this.endOfDayHour = 22,
     this.endOfDayMinute = 0,
     this.themeMode = 'system',
+    this.notificationSound = 'default',
   });
+
+  static const List<({String id, String label, String subtitle})> soundOptions = [
+    (id: 'default', label: 'Default', subtitle: 'Device notification tone'),
+    (id: 'chime', label: 'Chime', subtitle: 'Warm two-note chime'),
+    (id: 'bell', label: 'Bell', subtitle: 'Crisp glass bell'),
+    (id: 'pulse', label: 'Pulse', subtitle: 'Three-tap marimba cadence'),
+    (id: 'silent', label: 'Silent', subtitle: 'Banner & vibration only'),
+  ];
+
+  static String normalizeSoundId(String? raw) {
+    final cleaned = (raw ?? '').trim().toLowerCase();
+    for (final option in soundOptions) {
+      if (option.id == cleaned) return option.id;
+    }
+    return 'default';
+  }
 
   final bool enabled;
   final int dayBeforeHour;
@@ -18,6 +35,7 @@ class ReminderSettings {
   final int endOfDayHour;
   final int endOfDayMinute;
   final String themeMode;
+  final String notificationSound;
 
   TimeOfDay get dayBeforeTime =>
       TimeOfDay(hour: dayBeforeHour, minute: dayBeforeMinute);
@@ -49,6 +67,7 @@ class ReminderSettings {
     int? endOfDayHour,
     int? endOfDayMinute,
     String? themeMode,
+    String? notificationSound,
   }) {
     return ReminderSettings(
       enabled: enabled ?? this.enabled,
@@ -57,6 +76,8 @@ class ReminderSettings {
       endOfDayHour: endOfDayHour ?? this.endOfDayHour,
       endOfDayMinute: endOfDayMinute ?? this.endOfDayMinute,
       themeMode: themeMode ?? this.themeMode,
+      notificationSound:
+          normalizeSoundId(notificationSound ?? this.notificationSound),
     );
   }
 
@@ -67,6 +88,7 @@ class ReminderSettings {
         'endOfDayHour': endOfDayHour,
         'endOfDayMinute': endOfDayMinute,
         'themeMode': themeMode,
+        'notificationSound': normalizeSoundId(notificationSound),
       };
 
   factory ReminderSettings.fromJson(Map<String, dynamic> json) {
@@ -77,6 +99,8 @@ class ReminderSettings {
       endOfDayHour: (json['endOfDayHour'] as int?) ?? 22,
       endOfDayMinute: (json['endOfDayMinute'] as int?) ?? 0,
       themeMode: json['themeMode']?.toString() ?? 'system',
+      notificationSound:
+          normalizeSoundId(json['notificationSound']?.toString()),
     );
   }
 }

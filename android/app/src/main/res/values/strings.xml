@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_today_label">H-TODO AI • Today &amp; Tasks</string>
+    <string name="widget_today_desc">Interactive daily task checklist with quick add and AI planner shortcuts</string>
+    <string name="widget_next_up_label">H-TODO AI • Next Up Focus</string>
+    <string name="widget_next_up_desc">Live countdown to your next deadline with 1-tap Done control</string>
+</resources>

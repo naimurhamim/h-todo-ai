@@ -1,10 +1,25 @@
+import 'dart:ui' show DartPluginRegistrant;
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../models/reminder_settings.dart';
 import '../models/task_item.dart';
+import 'home_widget_service.dart';
+import 'storage_service.dart';
+
+/// Background action entry point invoked by Android when tapping `Mark Done`
+/// or `Snooze 1h` directly from a notification while the app is closed.
+@pragma('vm:entry-point')
+Future<void> notificationTapBackground(NotificationResponse details) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  DartPluginRegistrant.ensureInitialized();
+  final service = NotificationService();
+  await service.handleNotificationAction(details);
+}
 
 /// Immutable description of one scheduled reminder for a task.
 @immutable
@@ -175,18 +190,85 @@ class NotificationService {
 
   static const int maxScheduledAlarms =
       NotificationScheduleCalculator.maxScheduledAlarms;
-  static const _channelId = 'htodo_reminders_v2';
-  static const _channelName = 'Schedule Reminders';
-  static const _channelDescription =
-      'Day-before alerts, task deadline alerts, and end-of-day check-ins';
+  static const String actionMarkDone = 'mark_done';
+  static const String actionSnooze1h = 'snooze_1h';
+
+  static const _channelIdDefault = 'htodo_reminders_v2';
+  static const _channelIdChime = 'htodo_reminders_chime_v1';
+  static const _channelIdBell = 'htodo_reminders_bell_v1';
+  static const _channelIdPulse = 'htodo_reminders_pulse_v1';
+  static const _channelIdSilent = 'htodo_reminders_silent_v1';
+
   static const _updateChannelId = 'htodo_app_updates_v1';
   static const _updateChannelName = 'App Updates';
   static const _updateChannelDescription =
       'One-time alerts when a newer H-TODO AI version is available';
   static const int _updateNotificationId = 999001;
   static const String updatePayload = 'app_update';
+  static const int _previewNotificationId = 999997;
   static const int _testScheduledId = 999998;
   static const int _testInstantId = 999999;
+
+  static ({
+    String id,
+    String name,
+    String description,
+    Importance importance,
+    bool playSound,
+    String? rawResource,
+  }) _channelSpec(String soundId) {
+    switch (ReminderSettings.normalizeSoundId(soundId)) {
+      case 'chime':
+        return (
+          id: _channelIdChime,
+          name: 'Reminders (Chime)',
+          description: 'Task alerts with warm two-note chime tone',
+          importance: Importance.max,
+          playSound: true,
+          rawResource: 'htodo_chime',
+        );
+      case 'bell':
+        return (
+          id: _channelIdBell,
+          name: 'Reminders (Bell)',
+          description: 'Task alerts with crisp glass bell tone',
+          importance: Importance.max,
+          playSound: true,
+          rawResource: 'htodo_bell',
+        );
+      case 'pulse':
+        return (
+          id: _channelIdPulse,
+          name: 'Reminders (Pulse)',
+          description: 'Task alerts with three-tap pulse tone',
+          importance: Importance.max,
+          playSound: true,
+          rawResource: 'htodo_pulse',
+        );
+      case 'silent':
+        return (
+          id: _channelIdSilent,
+          name: 'Reminders (Silent)',
+          description: 'Visual banner and vibration alerts without sound',
+          importance: Importance.high,
+          playSound: false,
+          rawResource: null,
+        );
+      default:
+        return (
+          id: _channelIdDefault,
+          name: 'Schedule Reminders',
+          description:
+              'Day-before alerts, task deadline alerts, and end-of-day check-ins',
+          importance: Importance.max,
+          playSound: true,
+          rawResource: null,
+        );
+    }
+  }
+
+  /// Returns the Android notification channel ID mapped to [soundId].
+  static String channelIdForSound(String soundId) => _channelSpec(soundId).id;
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
@@ -195,7 +277,9 @@ class NotificationService {
   Future<void>? _initFuture;
   bool _permissionRequestInFlight = false;
   String? _lastScheduledSignature;
+  String _activeSoundId = 'default';
   void Function(String? payload)? _onNotificationTap;
+  VoidCallback? _onTasksMutated;
   String? _pendingLaunchPayload;
 
   void setOnNotificationTap(void Function(String? payload)? handler) {
@@ -205,6 +289,10 @@ class NotificationService {
       _pendingLaunchPayload = null;
       handler(pending);
     }
+  }
+
+  void setOnTasksMutated(VoidCallback? callback) {
+    _onTasksMutated = callback;
   }
 
   void _handleNotificationPayload(String? payload) {
@@ -254,17 +342,25 @@ class NotificationService {
 
       await _plugin.initialize(
         settings,
-        onDidReceiveNotificationResponse: (details) =>
-            _handleNotificationPayload(details.payload),
+        onDidReceiveNotificationResponse: (details) async {
+          final handled = await handleNotificationAction(details);
+          if (!handled) {
+            _handleNotificationPayload(details.payload);
+          }
+        },
+        onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
       );
       _platformReady = true;
 
       try {
         final launchDetails = await _plugin.getNotificationAppLaunchDetails();
-        if (launchDetails?.didNotificationLaunchApp == true) {
-          _handleNotificationPayload(
-            launchDetails?.notificationResponse?.payload,
-          );
+        if (launchDetails?.didNotificationLaunchApp == true &&
+            launchDetails?.notificationResponse != null) {
+          final resp = launchDetails!.notificationResponse!;
+          final handled = await handleNotificationAction(resp);
+          if (!handled) {
+            _handleNotificationPayload(resp.payload);
+          }
         }
       } catch (_) {}
     } catch (e) {
@@ -281,16 +377,22 @@ class NotificationService {
     try {
       final androidImpl = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
-      await androidImpl?.createNotificationChannel(
-        const AndroidNotificationChannel(
-          _channelId,
-          _channelName,
-          description: _channelDescription,
-          importance: Importance.max,
-          playSound: true,
-          enableVibration: true,
-        ),
-      );
+      for (final option in ReminderSettings.soundOptions) {
+        final spec = _channelSpec(option.id);
+        await androidImpl?.createNotificationChannel(
+          AndroidNotificationChannel(
+            spec.id,
+            spec.name,
+            description: spec.description,
+            importance: spec.importance,
+            playSound: spec.playSound,
+            sound: spec.rawResource == null
+                ? null
+                : RawResourceAndroidNotificationSound(spec.rawResource!),
+            enableVibration: true,
+          ),
+        );
+      }
       await androidImpl?.createNotificationChannel(
         const AndroidNotificationChannel(
           _updateChannelId,
@@ -377,29 +479,59 @@ class NotificationService {
     );
   }
 
-  NotificationDetails _notificationDetails() {
-    return const NotificationDetails(
+  static int _snoozeNotificationId(TaskItem task) =>
+      0x20000000 + (task.notificationBaseId & 0x0FFFFFFF);
+
+  NotificationDetails _notificationDetails({
+    String? soundId,
+    bool includeActions = true,
+  }) {
+    final resolvedSound =
+        ReminderSettings.normalizeSoundId(soundId ?? _activeSoundId);
+    final spec = _channelSpec(resolvedSound);
+    final actions = includeActions
+        ? const <AndroidNotificationAction>[
+            AndroidNotificationAction(
+              actionMarkDone,
+              'Mark Done',
+              showsUserInterface: false,
+              cancelNotification: true,
+            ),
+            AndroidNotificationAction(
+              actionSnooze1h,
+              'Snooze 1h',
+              showsUserInterface: false,
+              cancelNotification: true,
+            ),
+          ]
+        : null;
+
+    return NotificationDetails(
       android: AndroidNotificationDetails(
-        _channelId,
-        _channelName,
-        channelDescription: _channelDescription,
+        spec.id,
+        spec.name,
+        channelDescription: spec.description,
         icon: '@mipmap/ic_launcher',
-        importance: Importance.max,
-        priority: Priority.max,
+        importance: spec.importance,
+        priority: spec.playSound ? Priority.max : Priority.high,
         category: AndroidNotificationCategory.reminder,
         visibility: NotificationVisibility.public,
-        playSound: true,
+        playSound: spec.playSound,
+        sound: spec.rawResource == null
+            ? null
+            : RawResourceAndroidNotificationSound(spec.rawResource!),
         enableVibration: true,
+        actions: actions,
       ),
       iOS: DarwinNotificationDetails(
         presentAlert: true,
         presentBadge: true,
-        presentSound: true,
+        presentSound: resolvedSound != 'silent',
       ),
       macOS: DarwinNotificationDetails(
         presentAlert: true,
         presentBadge: true,
-        presentSound: true,
+        presentSound: resolvedSound != 'silent',
       ),
     );
   }
@@ -433,6 +565,8 @@ class NotificationService {
     required tz.TZDateTime tzDate,
     required AndroidScheduleMode preferredMode,
     String? payload,
+    String? soundId,
+    bool includeActions = true,
   }) async {
     final modes = <AndroidScheduleMode>[
       preferredMode,
@@ -444,6 +578,11 @@ class NotificationService {
         AndroidScheduleMode.inexactAllowWhileIdle,
     ];
 
+    final details = _notificationDetails(
+      soundId: soundId,
+      includeActions: includeActions,
+    );
+
     for (final mode in modes) {
       try {
         await _plugin.zonedSchedule(
@@ -451,7 +590,7 @@ class NotificationService {
           title,
           body,
           tzDate,
-          _notificationDetails(),
+          details,
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
           androidScheduleMode: mode,
@@ -481,6 +620,7 @@ class NotificationService {
         tzDate: tzDate,
         preferredMode: mode,
         payload: task.id,
+        soundId: settings.notificationSound,
       );
     }
   }
@@ -509,6 +649,7 @@ class NotificationService {
       safeBase * 3,
       safeBase * 3 + 1,
       safeBase * 3 + 2,
+      _snoozeNotificationId(task),
       todayExtraBase,
       todayExtraBase + 1,
       todayExtraBase + 2,
@@ -527,6 +668,8 @@ class NotificationService {
     ReminderSettings settings, {
     bool force = false,
   }) async {
+    _activeSoundId =
+        ReminderSettings.normalizeSoundId(settings.notificationSound);
     await init();
     if (!_supportsPlatformScheduling || !_platformReady) return;
 
@@ -535,7 +678,10 @@ class NotificationService {
       settings,
       maxAlarms: maxScheduledAlarms,
     );
-    final buf = StringBuffer()..write(settings.enabled ? '1' : '0');
+    final buf = StringBuffer()
+      ..write(settings.enabled ? '1' : '0')
+      ..write('|')
+      ..write(_activeSoundId);
     for (final entry in window) {
       final r = entry.reminder;
       buf
@@ -570,12 +716,108 @@ class NotificationService {
         tzDate: _toLocalTz(r.scheduledAt),
         preferredMode: mode,
         payload: entry.taskId,
+        soundId: _activeSoundId,
       );
     }
     _lastScheduledSignature = signature;
   }
 
-  Future<String> showTestNotification() async {
+  /// Handles `Mark Done` and `Snooze 1h` Android notification actions safely in
+  /// both foreground and background isolates. Returns `true` when handled.
+  Future<bool> handleNotificationAction(
+    NotificationResponse details, {
+    StorageService? storageOverride,
+    DateTime? now,
+  }) async {
+    final actionId = details.actionId?.trim() ?? '';
+    final taskId = details.payload?.trim() ?? '';
+    if (taskId.isEmpty || taskId == updatePayload) return false;
+    if (actionId != actionMarkDone && actionId != actionSnooze1h) {
+      return false;
+    }
+
+    final storage = storageOverride ?? StorageService();
+    await storage.reload();
+    final tasks = await storage.loadTasks();
+    final index = tasks.indexWhere((t) => t.id == taskId);
+    if (index == -1) return false;
+
+    final target = tasks[index];
+    final settings = await storage.loadReminderSettings();
+    final refNow = now ?? DateTime.now();
+
+    if (actionId == actionMarkDone) {
+      final updated = List<TaskItem>.from(tasks);
+      updated[index] = target.copyWith(
+        isCompleted: true,
+        completedAt: target.completedAt ?? refNow,
+        markedIncomplete: false,
+      );
+      await storage.saveTasks(updated);
+      try {
+        await init();
+        await cancelForTask(target);
+        await rescheduleAll(updated, settings, force: true);
+      } catch (_) {}
+      await HomeWidgetService.refreshWidgets(updated);
+      _onTasksMutated?.call();
+      return true;
+    }
+
+    // actionSnooze1h: schedule a dedicated reminder 1 hour from now without
+    // altering the task's actual due date/time.
+    try {
+      await init();
+      if (_supportsPlatformScheduling && _platformReady) {
+        final mode = await _resolveScheduleMode(promptIfDenied: false);
+        final coursePrefix = target.courseOrCategory.trim().isNotEmpty
+            ? '${target.courseOrCategory.trim()} • '
+            : '';
+        await _zonedScheduleWithFallback(
+          id: _snoozeNotificationId(target),
+          title: 'Snoozed Reminder: ${target.title}',
+          body: '${coursePrefix}Snoozed for 1 hour.',
+          tzDate: _toLocalTz(refNow.add(const Duration(hours: 1))),
+          preferredMode: mode,
+          payload: target.id,
+          soundId: settings.notificationSound,
+        );
+      }
+    } catch (_) {}
+    return true;
+  }
+
+  /// Sends a short alert using [soundId] so users can audition each tone.
+  Future<String> previewSound(String soundId) async {
+    final normalized = ReminderSettings.normalizeSoundId(soundId);
+    final label = ReminderSettings.soundOptions
+        .firstWhere(
+          (o) => o.id == normalized,
+          orElse: () => ReminderSettings.soundOptions.first,
+        )
+        .label;
+    await init();
+    if (!_supportsPlatformScheduling || !_platformReady) {
+      return 'Saved "$label" sound (device audio preview runs on Android/iOS).';
+    }
+    try {
+      await _plugin.show(
+        _previewNotificationId,
+        'H-TODO AI Sound Preview',
+        '$label reminder tone active.',
+        _notificationDetails(soundId: normalized, includeActions: false),
+      );
+      return normalized == 'silent'
+          ? 'Preview sent in Silent mode (banner & vibration only).'
+          : 'Playing "$label" alert tone.';
+    } catch (e) {
+      return 'Could not preview sound: $e';
+    }
+  }
+
+  Future<String> showTestNotification({String? soundId}) async {
+    final resolvedSound =
+        ReminderSettings.normalizeSoundId(soundId ?? _activeSoundId);
     await init();
     if (!_supportsPlatformScheduling || !_platformReady) {
       return 'Reminders are scheduled on Android/iOS devices (not supported in this desktop/web preview).';
@@ -585,7 +827,7 @@ class NotificationService {
         _testInstantId,
         'H-TODO AI Reminder Active',
         'Immediate test alert — a timed exact alarm will also fire in 10 seconds.',
-        _notificationDetails(),
+        _notificationDetails(soundId: resolvedSound, includeActions: false),
       );
 
       final mode = await _resolveScheduleMode(promptIfDenied: true);
@@ -597,6 +839,8 @@ class NotificationService {
         body: 'Exact background alarm verified — task reminders are working.',
         tzDate: scheduledAt,
         preferredMode: mode,
+        soundId: resolvedSound,
+        includeActions: false,
       );
 
       final pending = await _plugin.pendingNotificationRequests();

@@ -152,7 +152,8 @@ class CloudBackupPayload {
       s.dayBeforeMinute == 0 &&
       s.endOfDayHour == 22 &&
       s.endOfDayMinute == 0 &&
-      s.themeMode == 'system';
+      s.themeMode == 'system' &&
+      s.notificationSound == 'default';
 
   /// Merges this cloud snapshot with [local] on initial login so neither device loses data.
   CloudBackupPayload mergeWithLocal(CloudBackupPayload local) {

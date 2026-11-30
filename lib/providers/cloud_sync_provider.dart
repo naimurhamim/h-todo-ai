@@ -70,7 +70,6 @@ class CloudSyncProvider extends ChangeNotifier {
   List<String> _deletedTaskIds = const [];
   String? _lastSyncedFingerprint;
   String? _errorMessage;
-  String? _migrationNotice;
   SyncStatusBanner? _statusBanner;
   int _bannerSeq = 0;
   bool _disposed = false;
@@ -85,7 +84,6 @@ class CloudSyncProvider extends ChangeNotifier {
   bool get isBusy => _isBusy;
   bool get isSyncing => _isSyncing;
   String? get errorMessage => _errorMessage;
-  String? get migrationNotice => _migrationNotice;
   SyncStatusBanner? get statusBanner => _statusBanner;
 
   void dismissStatusBanner() {
@@ -266,19 +264,6 @@ class CloudSyncProvider extends ChangeNotifier {
         loadedFromDrive =
             finalPayload.computeContentFingerprint() != localFingerprintBefore;
 
-        // Migrate legacy Firebase tasks/keys once if not yet migrated.
-        var migratedNow = false;
-        if (!(_profile?.migratedFromFirebase ?? false)) {
-          final legacy = await _service.fetchLegacyFirebaseBackup();
-          if (legacy != null && !legacy.isMeaningfullyEmpty) {
-            final withLegacy = legacy.mergeWithLocal(finalPayload);
-            await _applyPayloadLocally(withLegacy);
-            finalPayload = withLegacy;
-            loadedFromDrive = true;
-            migratedNow = true;
-          }
-        }
-
         var fileId = driveRes.fileId;
         if (finalPayload.computeContentFingerprint() !=
             driveRes.payload!.computeContentFingerprint()) {
@@ -290,50 +275,23 @@ class CloudSyncProvider extends ChangeNotifier {
           uploadedToDrive = true;
         }
 
-        if (migratedNow) {
-          await _service.deleteLegacyFirebaseBackup();
-          _migrationNotice =
-              'Migrated your old Firebase backup to your private Google Drive.';
-        }
-
         _lastSyncedFingerprint = finalPayload.computeContentFingerprint();
         _profile = _profile!.copyWith(
           driveFileId: fileId,
           lastSyncedAt: DateTime.now(),
-          migratedFromFirebase:
-              (_profile?.migratedFromFirebase ?? false) || migratedNow,
         );
       } else {
         // First time setting up Drive backup for this Google account.
-        CloudBackupPayload? legacy;
-        if (!(_profile?.migratedFromFirebase ?? false)) {
-          legacy = await _service.fetchLegacyFirebaseBackup();
-        }
-
-        var initialPayload = local;
-        if (legacy != null && !legacy.isMeaningfullyEmpty) {
-          initialPayload = legacy.mergeWithLocal(local);
-          await _applyPayloadLocally(initialPayload);
-          loadedFromDrive = true;
-        }
-
         final createdFileId = await _service.saveDriveBackup(
-          initialPayload,
+          local,
           promptIfNecessary: promptIfNecessary,
         );
         uploadedToDrive = true;
 
-        if (legacy != null) {
-          await _service.deleteLegacyFirebaseBackup();
-          _migrationNotice =
-              'Old Firebase backup moved to your private Google Drive and cleared from Firebase.';
-        }
-
-        _lastSyncedFingerprint = initialPayload.computeContentFingerprint();
+        _lastSyncedFingerprint = local.computeContentFingerprint();
         _profile = _profile!.copyWith(
           driveFileId: createdFileId,
           lastSyncedAt: DateTime.now(),
-          migratedFromFirebase: true,
         );
       }
 
@@ -377,7 +335,6 @@ class CloudSyncProvider extends ChangeNotifier {
     if (_isBusy || !isAvailable) return false;
     _isBusy = true;
     _errorMessage = null;
-    _migrationNotice = null;
     notifyListeners();
 
     try {
@@ -405,7 +362,6 @@ class CloudSyncProvider extends ChangeNotifier {
     _debounceTimer?.cancel();
     _isBusy = true;
     _errorMessage = null;
-    _migrationNotice = null;
     notifyListeners();
 
     try {

@@ -9,6 +9,9 @@ import '../widgets/glass_surface.dart';
 import '../widgets/task_card.dart';
 import '../widgets/task_detail_sheet.dart';
 import '../widgets/task_editor_sheet.dart';
+import '../widgets/task_swipe_feedback.dart';
+
+enum _PlanStatusTab { all, incomplete, completed }
 
 /// "Plan Your Day" screen matching the middle glassmorphism reference layout.
 class TasksScreen extends StatefulWidget {
@@ -32,9 +35,12 @@ class _TasksScreenState extends State<TasksScreen> {
   late final DateTime _anchorSunday;
   late PageController _weekPageController;
   final ScrollController _timelineScrollCtrl = ScrollController();
+  final TextEditingController _searchCtrl = TextEditingController();
   final GlobalKey _todayAnchorKey = GlobalKey();
   bool _timelineMode = false;
-  bool _showCompletedOnly = false;
+  bool _searchVisible = false;
+  String _searchQuery = '';
+  _PlanStatusTab _statusTab = _PlanStatusTab.all;
 
   @override
   void initState() {
@@ -49,6 +55,7 @@ class _TasksScreenState extends State<TasksScreen> {
   void dispose() {
     _weekPageController.dispose();
     _timelineScrollCtrl.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -116,9 +123,29 @@ class _TasksScreenState extends State<TasksScreen> {
 
     final now = DateTime.now();
     final today = _normalize(now);
+    final query = _searchQuery.trim().toLowerCase();
+    final hasSearchQuery = query.isNotEmpty;
+
+    bool matchesSearch(TaskItem t) {
+      if (!hasSearchQuery) return true;
+      return t.title.toLowerCase().contains(query) ||
+          t.courseOrCategory.toLowerCase().contains(query) ||
+          t.notes.toLowerCase().contains(query) ||
+          t.subtasks.any((s) => s.title.toLowerCase().contains(query));
+    }
+
+    final allIncomplete = taskProvider.tasks
+        .where((t) => t.isInIncompleteSection(today))
+        .toList();
+    final incompleteCount = allIncomplete.length;
 
     final statusFiltered = taskProvider.tasks.where((t) {
-      return _showCompletedOnly ? t.isCompleted : true;
+      final matchesTab = switch (_statusTab) {
+        _PlanStatusTab.all => true,
+        _PlanStatusTab.incomplete => t.isInIncompleteSection(today),
+        _PlanStatusTab.completed => t.isCompleted,
+      };
+      return matchesTab && matchesSearch(t);
     }).toList()
       ..sort((a, b) {
         final d = a.dueDate.compareTo(b.dueDate);
@@ -127,9 +154,14 @@ class _TasksScreenState extends State<TasksScreen> {
         return a.priority.index.compareTo(b.priority.index);
       });
 
-    final selectedDayTasks = statusFiltered
-        .where((t) => _normalize(t.dueDate) == _selectedDay)
-        .toList();
+    final showFlatAccumulated =
+        _statusTab == _PlanStatusTab.incomplete || hasSearchQuery;
+
+    final selectedDayTasks = showFlatAccumulated
+        ? statusFiltered
+        : statusFiltered
+            .where((t) => _normalize(t.dueDate) == _selectedDay)
+            .toList();
 
     final groupedTimeline = <DateTime, List<TaskItem>>{};
     for (final t in statusFiltered) {
@@ -141,7 +173,7 @@ class _TasksScreenState extends State<TasksScreen> {
 
     final pastRowsReversed = <_TimelineRow>[];
     final fromTodayRows = <_TimelineRow>[];
-    if (_timelineMode && timelineEntries.isNotEmpty) {
+    if (_timelineMode && !showFlatAccumulated && timelineEntries.isNotEmpty) {
       final pastEntries =
           timelineEntries.where((e) => e.key.isBefore(today)).toList();
       final fromTodayEntries =
@@ -199,11 +231,32 @@ class _TasksScreenState extends State<TasksScreen> {
                 Expanded(
                   child: Text(
                     'Plan Your Day',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
+                GlassCircleButton(
+                  icon: _searchVisible
+                      ? Icons.close_rounded
+                      : Icons.search_rounded,
+                  tooltip: _searchVisible ? 'Close search' : 'Search tasks',
+                  size: 38,
+                  onTap: () {
+                    setState(() {
+                      if (_searchVisible) {
+                        _searchVisible = false;
+                        _searchCtrl.clear();
+                        _searchQuery = '';
+                      } else {
+                        _searchVisible = true;
+                      }
+                    });
+                  },
+                ),
+                const SizedBox(width: AppSpacing.xs),
                 GlassContainer(
                   borderRadius: AppRadius.pill,
                   blur: 0,
@@ -241,51 +294,82 @@ class _TasksScreenState extends State<TasksScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: GlassContainer(
-                    borderRadius: AppRadius.pill,
-                    blur: 0,
-                    padding: const EdgeInsets.all(4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _SegmentItem(
-                            label: 'All Tasks',
-                            selected: !_showCompletedOnly,
-                            onTap: () {
-                              setState(() => _showCompletedOnly = false);
-                              if (_timelineMode) _resetTimelineOffsetNextFrame();
-                            },
-                          ),
-                        ),
-                        Expanded(
-                          child: _SegmentItem(
-                            label: 'Completed',
-                            selected: _showCompletedOnly,
-                            onTap: () {
-                              setState(() => _showCompletedOnly = true);
-                              if (_timelineMode) _resetTimelineOffsetNextFrame();
-                            },
-                          ),
-                        ),
-                      ],
+            if (_searchVisible) ...[
+              const SizedBox(height: AppSpacing.sm),
+              GlassContainer(
+                borderRadius: AppRadius.md,
+                blur: 0,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: TextField(
+                  controller: _searchCtrl,
+                  onChanged: (value) => setState(() => _searchQuery = value),
+                  decoration: InputDecoration(
+                    hintText: 'Search tasks, courses, notes...',
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      size: 18,
+                      color: colors.textSecondary,
                     ),
+                    prefixIconConstraints: const BoxConstraints(minWidth: 32),
+                    suffixIcon: hasSearchQuery
+                        ? IconButton(
+                            tooltip: 'Clear search',
+                            icon: const Icon(Icons.clear_rounded, size: 18),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          )
+                        : null,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                GlassPillButton(
-                  icon: Icons.auto_awesome_rounded,
-                  iconColor: colors.primary,
-                  label: 'Auto-Plan',
-                  selected: true,
-                  onTap: widget.onGoToAiChat,
-                ),
-              ],
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            GlassContainer(
+              borderRadius: AppRadius.pill,
+              blur: 0,
+              padding: const EdgeInsets.all(4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _SegmentItem(
+                      label: 'All',
+                      selected: _statusTab == _PlanStatusTab.all,
+                      onTap: () {
+                        setState(() => _statusTab = _PlanStatusTab.all);
+                        if (_timelineMode) _resetTimelineOffsetNextFrame();
+                      },
+                    ),
+                  ),
+                  Expanded(
+                    child: _SegmentItem(
+                      label: incompleteCount > 0
+                          ? 'Incomplete ($incompleteCount)'
+                          : 'Incomplete',
+                      selected: _statusTab == _PlanStatusTab.incomplete,
+                      onTap: () {
+                        setState(() => _statusTab = _PlanStatusTab.incomplete);
+                      },
+                    ),
+                  ),
+                  Expanded(
+                    child: _SegmentItem(
+                      label: 'Completed',
+                      selected: _statusTab == _PlanStatusTab.completed,
+                      onTap: () {
+                        setState(() => _statusTab = _PlanStatusTab.completed);
+                        if (_timelineMode) _resetTimelineOffsetNextFrame();
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ),
-            if (!_timelineMode) ...[
+            if (!_timelineMode && !showFlatAccumulated) ...[
               const SizedBox(height: AppSpacing.lg),
               Row(
                 children: [
@@ -411,36 +495,56 @@ class _TasksScreenState extends State<TasksScreen> {
                 ),
               ),
             ],
-            SizedBox(height: _timelineMode ? AppSpacing.lg : AppSpacing.xl),
-            Row(
+            SizedBox(
+              height: (_timelineMode || showFlatAccumulated)
+                  ? AppSpacing.lg
+                  : AppSpacing.xl,
+            ),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
               children: [
-                Expanded(
-                  child: Text(
-                    _timelineMode ? 'All Scheduled' : 'Agenda',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                Text(
+                  hasSearchQuery
+                      ? 'Search Results (${statusFiltered.length})'
+                      : (_statusTab == _PlanStatusTab.incomplete
+                          ? 'Incomplete Tasks ($incompleteCount)'
+                          : (_timelineMode ? 'All Scheduled' : 'Agenda')),
+                  style: textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                if (_timelineMode && timelineEntries.isNotEmpty) ...[
-                  GlassPillButton(
-                    icon: Icons.today_rounded,
-                    iconColor: colors.primary,
-                    label: 'Today',
-                    onTap: _jumpToToday,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                ],
-                GlassPillButton(
-                  icon: Icons.add_rounded,
-                  label: 'Add',
-                  onTap: () => TaskEditorSheet.show(
-                    context,
-                    initialDate: _selectedDay,
-                  ),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    if (_timelineMode &&
+                        !showFlatAccumulated &&
+                        timelineEntries.isNotEmpty)
+                      GlassPillButton(
+                        icon: Icons.today_rounded,
+                        iconColor: colors.primary,
+                        label: 'Today',
+                        onTap: _jumpToToday,
+                      ),
+                    GlassPillButton(
+                      icon: Icons.auto_awesome_rounded,
+                      iconColor: colors.primary,
+                      label: 'Auto-Plan',
+                      selected: true,
+                      onTap: widget.onGoToAiChat,
+                    ),
+                    GlassPillButton(
+                      icon: Icons.add_rounded,
+                      label: 'Add',
+                      onTap: () => TaskEditorSheet.show(
+                        context,
+                        initialDate: _selectedDay,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -482,6 +586,20 @@ class _TasksScreenState extends State<TasksScreen> {
           onToggleSubtask: (subId) =>
               taskProvider.toggleSubtaskComplete(item.id, subId),
           onDelete: () => taskProvider.deleteTask(item.id),
+          onSwipeComplete: () =>
+              TaskSwipeFeedback.handleSwipeComplete(context, taskProvider, item),
+          onSwipeIncomplete: () => TaskSwipeFeedback.handleSwipeIncomplete(
+            context,
+            taskProvider,
+            item,
+          ),
+          onMoveToToday: item.isInIncompleteSection(today)
+              ? () => TaskSwipeFeedback.handleMoveToToday(
+                    context,
+                    taskProvider,
+                    item,
+                  )
+              : null,
           onTap: () => TaskDetailSheet.show(context, item.id),
         ),
       );
@@ -492,7 +610,7 @@ class _TasksScreenState extends State<TasksScreen> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppLayout.maxContentWidth),
-          child: _timelineMode
+          child: (_timelineMode && !showFlatAccumulated)
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -567,6 +685,16 @@ class _TasksScreenState extends State<TasksScreen> {
                       sliver: selectedDayTasks.isEmpty
                           ? SliverToBoxAdapter(
                               child: _EmptyAgendaCard(
+                                title: hasSearchQuery
+                                    ? 'No matching tasks'
+                                    : (_statusTab == _PlanStatusTab.incomplete
+                                        ? 'All caught up!'
+                                        : 'Nothing planned for this day'),
+                                subtitle: hasSearchQuery
+                                    ? 'Try a different keyword or clear the search filter.'
+                                    : (_statusTab == _PlanStatusTab.incomplete
+                                        ? 'Left-swiped tasks and missed items from previous days will gather here.'
+                                        : 'Switch days above, paste a schedule in Auto-Plan, or tap Add.'),
                                 onGoToAiChat: widget.onGoToAiChat,
                                 onAddManual: () => TaskEditorSheet.show(
                                   context,
@@ -591,6 +719,27 @@ class _TasksScreenState extends State<TasksScreen> {
                                   ),
                                   onDelete: () =>
                                       taskProvider.deleteTask(item.id),
+                                  onSwipeComplete: () =>
+                                      TaskSwipeFeedback.handleSwipeComplete(
+                                    context,
+                                    taskProvider,
+                                    item,
+                                  ),
+                                  onSwipeIncomplete: () =>
+                                      TaskSwipeFeedback.handleSwipeIncomplete(
+                                    context,
+                                    taskProvider,
+                                    item,
+                                  ),
+                                  onMoveToToday:
+                                      item.isInIncompleteSection(today)
+                                          ? () =>
+                                              TaskSwipeFeedback.handleMoveToToday(
+                                                context,
+                                                taskProvider,
+                                                item,
+                                              )
+                                          : null,
                                   onTap: () =>
                                       TaskDetailSheet.show(context, item.id),
                                 );
@@ -685,13 +834,15 @@ class _SegmentItem extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.pill),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(vertical: 9),
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
         decoration: BoxDecoration(
           color: selected ? colors.surface : Colors.transparent,
           borderRadius: BorderRadius.circular(AppRadius.pill),
         ),
         child: Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
                 color: selected ? colors.textPrimary : colors.textSecondary,
@@ -705,10 +856,15 @@ class _SegmentItem extends StatelessWidget {
 
 class _EmptyAgendaCard extends StatelessWidget {
   const _EmptyAgendaCard({
+    this.title = 'Nothing planned for this day',
+    this.subtitle =
+        'Switch days above, paste a schedule in Auto-Plan, or tap Add.',
     required this.onGoToAiChat,
     required this.onAddManual,
   });
 
+  final String title;
+  final String subtitle;
   final VoidCallback onGoToAiChat;
   final VoidCallback onAddManual;
 
@@ -729,12 +885,13 @@ class _EmptyAgendaCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            'Nothing planned for this day',
+            title,
+            textAlign: TextAlign.center,
             style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
           Text(
-            'Switch days above, paste a schedule in Auto-Plan, or tap Add.',
+            subtitle,
             textAlign: TextAlign.center,
             style: textTheme.bodySmall,
           ),

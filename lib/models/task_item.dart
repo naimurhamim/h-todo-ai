@@ -255,6 +255,7 @@ class TaskItem {
     this.subtasks = const [],
     this.isCompleted = false,
     this.completedAt,
+    this.markedIncomplete = false,
     this.seriesId,
   });
 
@@ -274,6 +275,7 @@ class TaskItem {
   final List<SubTaskItem> subtasks;
   final bool isCompleted;
   final DateTime? completedAt;
+  final bool markedIncomplete;
   final DateTime createdAt;
   final String? seriesId;
 
@@ -284,6 +286,16 @@ class TaskItem {
   }
 
   bool get hasDueTime => dueHour != null && dueMinute != null;
+
+  /// True when an uncompleted task was explicitly slid left or its due date has passed.
+  bool isInIncompleteSection([DateTime? now]) {
+    if (isCompleted) return false;
+    if (markedIncomplete) return true;
+    final ref = now ?? DateTime.now();
+    final today = DateTime(ref.year, ref.month, ref.day);
+    final dueDay = DateTime(dueDate.year, dueDate.month, dueDate.day);
+    return dueDay.isBefore(today);
+  }
 
   /// Normalized YYYY-MM-DD key for grouping tasks by due date.
   String get dateKey =>
@@ -332,6 +344,7 @@ class TaskItem {
     bool? isCompleted,
     DateTime? completedAt,
     bool clearCompletedAt = false,
+    bool? markedIncomplete,
     DateTime? createdAt,
     String? seriesId,
     bool clearSeriesId = false,
@@ -358,6 +371,7 @@ class TaskItem {
       isCompleted: isCompleted ?? this.isCompleted,
       completedAt:
           clearCompletedAt ? null : (completedAt ?? this.completedAt),
+      markedIncomplete: markedIncomplete ?? this.markedIncomplete,
       createdAt: createdAt ?? this.createdAt,
       seriesId: clearSeriesId ? null : (seriesId ?? this.seriesId),
     );
@@ -383,6 +397,7 @@ class TaskItem {
         'subtasks': subtasks.map((s) => s.toJson()).toList(),
         'isCompleted': isCompleted,
         'completedAt': completedAt?.toIso8601String(),
+        if (markedIncomplete) 'markedIncomplete': true,
         'createdAt': createdAt.toIso8601String(),
         if (seriesId != null) 'seriesId': seriesId,
       };
@@ -423,6 +438,7 @@ class TaskItem {
       completedAt: json['completedAt'] != null
           ? DateTime.tryParse(json['completedAt'].toString())
           : null,
+      markedIncomplete: json['markedIncomplete'] == true,
       createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
           DateTime.now(),
       seriesId: (rawSeries == null || rawSeries.isEmpty) ? null : rawSeries,

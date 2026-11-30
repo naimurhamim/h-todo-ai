@@ -149,16 +149,20 @@ class _EntryGateState extends State<_EntryGate> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  Future<void> _syncOnResume() async {
+    if (!mounted) return;
+    final taskProvider = context.read<TaskProvider>();
+    final reminder = context.read<AiSettingsProvider>().reminderSettings;
+    await taskProvider.reloadFromStorageIfChanged();
+    await taskProvider.refreshRollingNotifications(reminder);
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!mounted) return;
     context.read<SecurityProvider>().handleAppLifecycleState(state);
     if (state == AppLifecycleState.resumed) {
-      unawaited(
-        context.read<TaskProvider>().refreshRollingNotifications(
-              context.read<AiSettingsProvider>().reminderSettings,
-            ),
-      );
+      unawaited(_syncOnResume());
     }
   }
 

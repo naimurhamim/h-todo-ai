@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/cloud_sync_provider.dart';
+import '../providers/task_provider.dart';
 import '../providers/update_provider.dart';
+import '../services/home_widget_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/glass_surface.dart';
+import '../widgets/task_editor_sheet.dart';
 import 'ai_chat_screen.dart';
 import 'overview_screen.dart';
 import 'settings_screen.dart';
@@ -37,6 +40,36 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     widget.notifications.setOnNotificationTap(_handleNotificationTap);
+    widget.notifications.setOnTasksMutated(_handleForegroundTasksMutated);
+    HomeWidgetService.listenForWidgetActions(_handleWidgetAction);
+    unawaited(_consumeLaunchWidgetAction());
+  }
+
+  Future<void> _consumeLaunchWidgetAction() async {
+    final action = await HomeWidgetService.consumeInitialAction();
+    if (!mounted || action == null) return;
+    _handleWidgetAction(action);
+  }
+
+  void _handleForegroundTasksMutated() {
+    if (!mounted) return;
+    unawaited(context.read<TaskProvider>().reloadFromStorageIfChanged());
+  }
+
+  void _handleWidgetAction(String action) {
+    if (!mounted) return;
+    if (action == 'open_ai') {
+      _selectTab(2);
+      return;
+    }
+    if (action == 'add_task') {
+      _selectTab(1);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          TaskEditorSheet.show(context);
+        }
+      });
+    }
   }
 
   @override
@@ -56,6 +89,7 @@ class _HomeShellState extends State<HomeShell> {
     _cloudBannerTimer?.cancel();
     _cloudProvider?.removeListener(_onCloudSyncChanged);
     widget.notifications.setOnNotificationTap(null);
+    widget.notifications.setOnTasksMutated(null);
     super.dispose();
   }
 

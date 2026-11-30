@@ -8,6 +8,7 @@ import '../providers/cloud_sync_provider.dart';
 import '../providers/security_provider.dart';
 import '../providers/task_provider.dart';
 import '../providers/update_provider.dart';
+import '../services/home_widget_service.dart';
 import '../services/notification_service.dart';
 import '../services/update_service.dart';
 import '../theme/app_tokens.dart';
@@ -271,71 +272,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               GlassContainer(
                 borderRadius: AppRadius.lg,
                 blur: 0,
-                onTap: () => ApiKeysScreen.open(context),
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    gradient: LinearGradient(
-                      colors: [
-                        colors.primarySoft,
-                        colors.surfaceSubtle,
-                      ],
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: colors.glassFillElevated,
-                          ),
-                          child: Icon(
-                            Icons.auto_awesome_rounded,
-                            color: colors.primary,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Active AI: ${aiSettings.activeProvider.displayName}',
-                                style: textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                aiSettings.hasActiveApiKey
-                                    ? 'Model: ${aiSettings.activeProvider.model}'
-                                    : 'Tap to paste a free Gemini or Groq API key',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          color: colors.textSecondary,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              GlassContainer(
-                borderRadius: AppRadius.lg,
-                blur: 0,
                 elevated: true,
                 child: Column(
                   children: [
@@ -343,7 +279,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.key_rounded,
                       title: 'AI API Keys',
                       subtitle: aiSettings.hasActiveApiKey
-                          ? '${aiSettings.activeProvider.displayName} • Active'
+                          ? '${aiSettings.activeProvider.displayName} • ${aiSettings.activeProvider.model}'
                           : 'Configure Gemini, Groq, Grok, OpenRouter',
                       onTap: () => ApiKeysScreen.open(context),
                     ),
@@ -510,20 +446,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             )
                           : null,
                       onTap: _handleCheckForUpdates,
-                    ),
-                    const Divider(height: 1),
-                    const _AboutInfoRow(
-                      icon: Icons.storage_outlined,
-                      title: 'Data Storage',
-                      subtitle:
-                          'On-device + private Google Drive (appDataFolder)',
-                    ),
-                    const Divider(height: 1),
-                    const _AboutInfoRow(
-                      icon: Icons.verified_user_outlined,
-                      title: 'Privacy',
-                      subtitle:
-                          'Backups stay in your own Google Drive; zero server access',
                     ),
                   ],
                 ),
@@ -960,12 +882,125 @@ class _RemindersPanel extends StatelessWidget {
           ),
           const Divider(height: 1),
           Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.music_note_rounded,
+                      size: 18,
+                      color: colors.textSecondary,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        'Notification Sound',
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  ReminderSettings.soundOptions
+                      .firstWhere(
+                        (o) => o.id == reminder.notificationSound,
+                        orElse: () => ReminderSettings.soundOptions.first,
+                      )
+                      .subtitle,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    for (final option in ReminderSettings.soundOptions)
+                      ChoiceChip(
+                        label: Text(option.label),
+                        selected: reminder.notificationSound == option.id,
+                        onSelected: (selected) async {
+                          if (!selected ||
+                              reminder.notificationSound == option.id) {
+                            return;
+                          }
+                          await aiSettings.updateReminderSettings(
+                            reminder.copyWith(notificationSound: option.id),
+                            onReschedule:
+                                taskProvider.rescheduleAllNotifications,
+                          );
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final msg = await notifications.previewSound(
+                            reminder.notificationSound,
+                          );
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(msg)),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.volume_up_outlined, size: 17),
+                        label: const Text(
+                          'Preview',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          await HomeWidgetService
+                              .openNotificationChannelSettings(
+                            NotificationService.channelIdForSound(
+                              reminder.notificationSound,
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.tune_rounded, size: 17),
+                        label: const Text(
+                          'System Sound',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
                 onPressed: () async {
-                  final msg = await notifications.showTestNotification();
+                  final msg = await notifications.showTestNotification(
+                    soundId: reminder.notificationSound,
+                  );
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(msg)),

@@ -1,6 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
@@ -9,8 +6,8 @@ import '../models/cloud_backup_payload.dart';
 import '../models/google_account_profile.dart';
 import 'google_drive_backup_client.dart';
 
-/// Manages Google Sign-In, per-user private Google Drive (`appDataFolder`)
-/// backup/restore, and one-time legacy Firebase Firestore migration.
+/// Manages Google Sign-In and per-user private Google Drive (`appDataFolder`)
+/// backup and restore.
 class CloudBackupService {
   CloudBackupService({
     GoogleDriveBackupClient? driveClient,
@@ -250,54 +247,6 @@ class CloudBackupService {
     );
   }
 
-  DocumentReference<Map<String, dynamic>> _legacyFirebaseDoc(String uid) {
-    return FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .collection('backup')
-        .doc('state');
-  }
-
-  /// Reads any legacy v1.0.0 Firebase Firestore backup once during Drive migration.
-  /// Never writes to Firestore. Returns `null` when unavailable or empty.
-  Future<CloudBackupPayload?> fetchLegacyFirebaseBackup() async {
-    if (!isAvailable || Firebase.apps.isEmpty) return null;
-    try {
-      var user = FirebaseAuth.instance.currentUser;
-      if (user == null) {
-        final idToken = _currentAccount?.authentication.idToken;
-        if (idToken == null || idToken.isEmpty) return null;
-        final cred = GoogleAuthProvider.credential(idToken: idToken);
-        final res = await FirebaseAuth.instance.signInWithCredential(cred);
-        user = res.user;
-      }
-      if (user == null) return null;
-
-      final snap = await _legacyFirebaseDoc(user.uid).get();
-      final data = snap.data();
-      if (!snap.exists || data == null) return null;
-      return CloudBackupPayload.fromFirestoreMap(data);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Removes the old Firebase Firestore backup document after verified Drive upload.
-  Future<void> deleteLegacyFirebaseBackup() async {
-    if (!isAvailable || Firebase.apps.isEmpty) return;
-    try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user != null) {
-        await _legacyFirebaseDoc(user.uid).delete();
-      }
-    } catch (_) {
-      // Best-effort cleanup; user's data is already safely in Drive.
-    }
-    try {
-      await FirebaseAuth.instance.signOut();
-    } catch (_) {}
-  }
-
   Future<void> signOut() async {
     _currentAccount = null;
     _authorizedProfile = null;
@@ -306,10 +255,5 @@ class CloudBackupService {
       await _ensureGoogleInitialized();
       await GoogleSignIn.instance.signOut();
     } catch (_) {}
-    if (Firebase.apps.isNotEmpty) {
-      try {
-        await FirebaseAuth.instance.signOut();
-      } catch (_) {}
-    }
   }
 }

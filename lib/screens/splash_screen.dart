@@ -27,12 +27,12 @@ class _SplashScreenState extends State<SplashScreen>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 850),
+      duration: const Duration(milliseconds: 360),
     );
     _scale = CurvedAnimation(parent: _controller, curve: Curves.easeOutBack);
     _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
     _controller.forward();
-    _timer = Timer(const Duration(milliseconds: 1150), () {
+    _timer = Timer(const Duration(milliseconds: 450), () {
       if (mounted) widget.onFinished();
     });
   }

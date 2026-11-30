@@ -239,7 +239,7 @@ void main() {
       expect(res.message, contains('Auto-selected live model: gemini-3.8-flash'));
     });
 
-    test('extractTasks auto-recovers when configured model returns 404', () async {
+    test('processChatCommand auto-recovers when configured model returns 404', () async {
       final client = MockClient((request) async {
         if (request.method == 'GET' && request.url.path == '/openai/v1/models') {
           return http.Response(
@@ -267,12 +267,14 @@ void main() {
                 {
                   'message': {
                     'content': jsonEncode({
-                      'summary': 'Added Assignment 03',
-                      'tasks': [
+                      'reply': 'Added Assignment 03',
+                      'offTopic': false,
+                      'actions': [
                         {
+                          'type': 'add',
                           'title': 'Assignment 03',
                           'courseOrCategory': 'IRE 415',
-                          'type': 'assignment',
+                          'taskType': 'assignment',
                           'dueDate': '2026-11-21',
                           'dueTime': '23:59',
                           'priority': 'high',
@@ -295,12 +297,12 @@ void main() {
       final config = AiProviderConfig.defaults()[AiProviderType.groq]!
           .copyWith(apiKey: 'gsk_test', model: 'dead-model');
 
-      final result = await service.extractTasks(
+      final result = await service.processChatCommand(
         'Assignment 03 due 21 Nov 2026',
         config,
         now: DateTime(2026, 11, 20),
       );
-      expect(result.tasks.single.title, 'Assignment 03');
+      expect(result.actions.single.newTask?.title, 'Assignment 03');
       expect(result.resolvedModel, 'llama-3.3-70b-versatile');
     });
   });

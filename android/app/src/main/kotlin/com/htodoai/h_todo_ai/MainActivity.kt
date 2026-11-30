@@ -1,13 +1,90 @@
 package com.htodoai.h_todo_ai
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
+    companion object {
+        const val CHANNEL = "com.htodoai.h_todo_ai/native"
+        const val EXTRA_WIDGET_ACTION = "htodo_widget_action"
+    }
+
+    private var nativeChannel: MethodChannel? = null
+    private var pendingWidgetAction: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableHighRefreshRate()
+        captureWidgetAction(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val action = intent.getStringExtra(EXTRA_WIDGET_ACTION)?.trim()
+        if (!action.isNullOrEmpty()) {
+            val channel = nativeChannel
+            if (channel != null) {
+                channel.invokeMethod("onWidgetAction", action)
+            } else {
+                pendingWidgetAction = action
+            }
+        }
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        nativeChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "refreshWidgets" -> {
+                        WidgetTaskStore.refreshAllWidgets(applicationContext)
+                        result.success(null)
+                    }
+                    "consumePendingAction" -> {
+                        val action = pendingWidgetAction
+                        pendingWidgetAction = null
+                        result.success(action)
+                    }
+                    "openNotificationChannelSettings" -> {
+                        val channelId = call.argument<String>("channelId")
+                        openNotificationSettings(channelId)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+    }
+
+    private fun captureWidgetAction(intent: Intent?) {
+        val action = intent?.getStringExtra(EXTRA_WIDGET_ACTION)?.trim()
+        if (!action.isNullOrEmpty()) {
+            pendingWidgetAction = action
+        }
+    }
+
+    private fun openNotificationSettings(channelId: String?) {
+        try {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !channelId.isNullOrEmpty()) {
+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+                }
+            } else {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                }
+            }
+            startActivity(intent)
+        } catch (_: Throwable) {
+            // Safely ignore if OEM strips channel settings activity.
+        }
     }
 
     private fun enableHighRefreshRate() {

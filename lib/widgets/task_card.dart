@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/task_item.dart';
 import '../theme/app_tokens.dart';
@@ -8,7 +9,7 @@ import 'task_type_icons.dart';
 export 'task_type_icons.dart'
     show customTypeIconByKey, taskIconForItem, taskLabelForItem, taskTypeIcon;
 
-/// Frosted glass task card with strikethrough completion and expandable subtask drop-down.
+/// Frosted glass task card with swipe gestures, strikethrough completion, and expandable subtasks.
 class TaskCard extends StatefulWidget {
   const TaskCard({
     super.key,
@@ -17,6 +18,9 @@ class TaskCard extends StatefulWidget {
     required this.onTap,
     this.onToggleSubtask,
     this.onDelete,
+    this.onSwipeComplete,
+    this.onSwipeIncomplete,
+    this.onMoveToToday,
     this.compact = false,
   });
 
@@ -25,6 +29,9 @@ class TaskCard extends StatefulWidget {
   final VoidCallback onTap;
   final void Function(String subtaskId)? onToggleSubtask;
   final VoidCallback? onDelete;
+  final VoidCallback? onSwipeComplete;
+  final VoidCallback? onSwipeIncomplete;
+  final VoidCallback? onMoveToToday;
   final bool compact;
 
   @override
@@ -46,7 +53,7 @@ class _TaskCardState extends State<TaskCard> {
             task.notes.trim().isNotEmpty ||
             widget.onDelete != null);
 
-    return GlassContainer(
+    final card = GlassContainer(
       borderRadius: AppRadius.lg,
       blur: 0,
       elevated: !done,
@@ -140,6 +147,26 @@ class _TaskCardState extends State<TaskCard> {
                               ),
                             ),
                           ),
+                        ] else if (task.markedIncomplete) ...[
+                          const SizedBox(width: AppSpacing.sm),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.warning.withValues(alpha: 0.14),
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.pill),
+                            ),
+                            child: Text(
+                              'Incomplete',
+                              style: textTheme.labelSmall?.copyWith(
+                                color: colors.warning,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
                         ],
                       ],
                     ),
@@ -173,6 +200,43 @@ class _TaskCardState extends State<TaskCard> {
                           _GlassTag(
                             icon: Icons.checklist_rounded,
                             label: '$completedSubtasks/${task.subtasks.length}',
+                          ),
+                        if (widget.onMoveToToday != null)
+                          InkWell(
+                            onTap: widget.onMoveToToday,
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.pill,
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.primarySoft,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.pill,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.today_rounded,
+                                    size: 12,
+                                    color: colors.primary,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Move to Today',
+                                    style: textTheme.labelSmall?.copyWith(
+                                      color: colors.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                       ],
                     ),
@@ -214,6 +278,109 @@ class _TaskCardState extends State<TaskCard> {
             duration: const Duration(milliseconds: 200),
             sizeCurve: Curves.easeOutCubic,
           ),
+        ],
+      ),
+    );
+
+    final canSwipeRight = widget.onSwipeComplete != null;
+    final canSwipeLeft = widget.onSwipeIncomplete != null;
+    if (!canSwipeRight && !canSwipeLeft) {
+      return card;
+    }
+
+    final direction = (canSwipeRight && canSwipeLeft)
+        ? DismissDirection.horizontal
+        : (canSwipeRight
+            ? DismissDirection.startToEnd
+            : DismissDirection.endToStart);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      child: Dismissible(
+        key: ValueKey('swipe_${task.id}_${task.isCompleted}_${task.markedIncomplete}'),
+        direction: direction,
+        dismissThresholds: const {
+          DismissDirection.startToEnd: 0.35,
+          DismissDirection.endToStart: 0.35,
+        },
+        background: _SwipeActionBackdrop(
+          alignment: Alignment.centerLeft,
+          color: colors.success.withValues(alpha: 0.18),
+          foreground: colors.success,
+          icon: Icons.check_circle_rounded,
+          label: 'Complete',
+        ),
+        secondaryBackground: _SwipeActionBackdrop(
+          alignment: Alignment.centerRight,
+          color: colors.warning.withValues(alpha: 0.18),
+          foreground: colors.warning,
+          icon: Icons.history_toggle_off_rounded,
+          label: 'Incomplete',
+        ),
+        confirmDismiss: (dir) async {
+          HapticFeedback.lightImpact();
+          if (dir == DismissDirection.startToEnd) {
+            widget.onSwipeComplete?.call();
+          } else if (dir == DismissDirection.endToStart) {
+            widget.onSwipeIncomplete?.call();
+          }
+          // Return false so ListView doesn't throw "dismissed Dismissible still in tree";
+          // TaskProvider updates the task list reactively instead.
+          return false;
+        },
+        child: card,
+      ),
+    );
+  }
+}
+
+class _SwipeActionBackdrop extends StatelessWidget {
+  const _SwipeActionBackdrop({
+    required this.alignment,
+    required this.color,
+    required this.foreground,
+    required this.icon,
+    required this.label,
+  });
+
+  final AlignmentGeometry alignment;
+  final Color color;
+  final Color foreground;
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final isLeft = alignment == Alignment.centerLeft;
+    return Container(
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      color: color,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!isLeft) ...[
+            Text(
+              label,
+              style: textTheme.labelMedium?.copyWith(
+                color: foreground,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Icon(icon, color: foreground, size: 20),
+          if (isLeft) ...[
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: textTheme.labelMedium?.copyWith(
+                color: foreground,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ],
       ),
     );

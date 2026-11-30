@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -5,28 +7,20 @@ import '../models/ai_chat_action.dart';
 import '../models/custom_task_type.dart';
 import '../models/reminder_settings.dart';
 import '../models/task_item.dart';
+import '../services/home_widget_service.dart';
 import '../services/notification_service.dart';
 import '../services/storage_service.dart';
 
-/// Filter options displayed on the Tasks screen.
-enum TaskFilter {
-  all,
-  today,
-  upcoming,
-  completed;
+/// Rolling 7-day completion and streak metrics displayed in Overview.
+@immutable
+class TaskFocusStats {
+  const TaskFocusStats({
+    required this.completedLast7Days,
+    required this.streakDays,
+  });
 
-  String get label {
-    switch (this) {
-      case TaskFilter.all:
-        return 'All';
-      case TaskFilter.today:
-        return 'Today';
-      case TaskFilter.upcoming:
-        return 'Upcoming';
-      case TaskFilter.completed:
-        return 'Completed';
-    }
-  }
+  final int completedLast7Days;
+  final int streakDays;
 }
 
 /// Result of reconciling newly parsed tasks against already saved tasks.
@@ -99,8 +93,6 @@ class TaskProvider extends ChangeNotifier {
 
   List<TaskItem> _tasks = [];
   List<CustomTaskType> _customTaskTypes = [];
-  TaskFilter _filter = TaskFilter.all;
-  String _searchQuery = '';
   bool _loaded = false;
   VoidCallback? _onDataChanged;
 
@@ -111,12 +103,47 @@ class TaskProvider extends ChangeNotifier {
   List<TaskItem> get tasks => List.unmodifiable(_tasks);
   List<CustomTaskType> get customTaskTypes =>
       List.unmodifiable(_customTaskTypes);
-  TaskFilter get filter => _filter;
-  String get searchQuery => _searchQuery;
   bool get isLoaded => _loaded;
 
   int get pendingCount => _tasks.where((t) => !t.isCompleted).length;
   int get completedCount => _tasks.where((t) => t.isCompleted).length;
+
+  int incompleteCount([DateTime? now]) {
+    final ref = now ?? DateTime.now();
+    return _tasks.where((t) => t.isInIncompleteSection(ref)).length;
+  }
+
+  TaskFocusStats computeFocusStats({DateTime? now}) {
+    final ref = now ?? DateTime.now();
+    final today = DateTime(ref.year, ref.month, ref.day);
+    final windowStart = today.subtract(const Duration(days: 6));
+
+    var completed7 = 0;
+    final activeDays = <DateTime>{};
+    for (final t in _tasks) {
+      if (!t.isCompleted || t.completedAt == null) continue;
+      final c = t.completedAt!;
+      final compDay = DateTime(c.year, c.month, c.day);
+      activeDays.add(compDay);
+      if (!compDay.isBefore(windowStart) && !compDay.isAfter(today)) {
+        completed7++;
+      }
+    }
+
+    var streak = 0;
+    var cursor = activeDays.contains(today)
+        ? today
+        : today.subtract(const Duration(days: 1));
+    while (activeDays.contains(cursor)) {
+      streak++;
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
+
+    return TaskFocusStats(
+      completedLast7Days: completed7,
+      streakDays: streak,
+    );
+  }
 
   int get dueTodayCount {
     final now = DateTime.now();
@@ -144,6 +171,60 @@ class TaskProvider extends ChangeNotifier {
     final settings = await _storage.loadReminderSettings();
     await _notifications.rescheduleAll(_tasks, settings);
     notifyListeners();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
+  }
+
+  /// Reloads tasks from SharedPreferences if a native home widget or
+  /// notification action modified local storage while paused/backgrounded.
+  Future<bool> reloadFromStorageIfChanged() async {
+    if (!_loaded) return false;
+    await _storage.reload();
+    final latest = await _storage.loadTasks();
+    if (_taskListsEqual(_tasks, latest)) return false;
+
+    _tasks = latest;
+    await _notifications.rescheduleAll(
+      _tasks,
+      _readReminderSettings(),
+      force: true,
+    );
+    notifyListeners();
+    _onDataChanged?.call();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
+    return true;
+  }
+
+  static bool _taskListsEqual(List<TaskItem> a, List<TaskItem> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final ta = a[i];
+      final tb = b[i];
+      if (ta.id != tb.id ||
+          ta.title != tb.title ||
+          ta.courseOrCategory != tb.courseOrCategory ||
+          ta.type != tb.type ||
+          ta.priority != tb.priority ||
+          ta.dateKey != tb.dateKey ||
+          ta.dueHour != tb.dueHour ||
+          ta.dueMinute != tb.dueMinute ||
+          ta.notes != tb.notes ||
+          ta.isCompleted != tb.isCompleted ||
+          ta.completedAt?.toIso8601String() !=
+              tb.completedAt?.toIso8601String() ||
+          ta.markedIncomplete != tb.markedIncomplete ||
+          ta.subtasks.length != tb.subtasks.length) {
+        return false;
+      }
+      for (var j = 0; j < ta.subtasks.length; j++) {
+        if (ta.subtasks[j].id != tb.subtasks[j].id ||
+            ta.subtasks[j].title != tb.subtasks[j].title ||
+            ta.subtasks[j].isCompleted != tb.subtasks[j].isCompleted) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   Future<CustomTaskType?> addCustomTaskType({
@@ -202,17 +283,6 @@ class TaskProvider extends ChangeNotifier {
     _onDataChanged?.call();
   }
 
-  void setFilter(TaskFilter next) {
-    if (_filter == next) return;
-    _filter = next;
-    notifyListeners();
-  }
-
-  void setSearchQuery(String query) {
-    _searchQuery = query;
-    notifyListeners();
-  }
-
   Future<void> addTask(TaskItem task) async {
     await addTasks([task]);
   }
@@ -228,6 +298,7 @@ class TaskProvider extends ChangeNotifier {
     );
     notifyListeners();
     _onDataChanged?.call();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
   }
 
   /// Inserts new AI-parsed tasks while skipping exact duplicates and merging
@@ -285,6 +356,7 @@ class TaskProvider extends ChangeNotifier {
       );
       notifyListeners();
       _onDataChanged?.call();
+      unawaited(HomeWidgetService.refreshWidgets(_tasks));
     }
 
     return TaskUpsertResult(
@@ -623,6 +695,7 @@ class TaskProvider extends ChangeNotifier {
       await _notifications.rescheduleAll(_tasks, settings, force: true);
       notifyListeners();
       _onDataChanged?.call();
+      unawaited(HomeWidgetService.refreshWidgets(_tasks));
     }
 
     return result;
@@ -645,6 +718,7 @@ class TaskProvider extends ChangeNotifier {
     );
     notifyListeners();
     _onDataChanged?.call();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
   }
 
   static bool _matchesBulkFilter(TaskItem t, BulkTaskFilter f) {
@@ -866,6 +940,7 @@ class TaskProvider extends ChangeNotifier {
     );
     notifyListeners();
     _onDataChanged?.call();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
   }
 
   Future<void> deleteTask(String id) async {
@@ -881,6 +956,7 @@ class TaskProvider extends ChangeNotifier {
     );
     notifyListeners();
     _onDataChanged?.call();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
   }
 
   Future<void> toggleTaskComplete(String id) async {
@@ -892,6 +968,7 @@ class TaskProvider extends ChangeNotifier {
       isCompleted: nextDone,
       completedAt: nextDone ? DateTime.now() : null,
       clearCompletedAt: !nextDone,
+      markedIncomplete: false,
     );
     _tasks[index] = updated;
     await _storage.saveTasks(_tasks);
@@ -902,6 +979,104 @@ class TaskProvider extends ChangeNotifier {
     );
     notifyListeners();
     _onDataChanged?.call();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
+  }
+
+  /// Marks [id] completed via swipe or quick action. Returns previous snapshot for Undo.
+  Future<TaskItem?> markTaskComplete(String id) async {
+    final index = _tasks.indexWhere((t) => t.id == id);
+    if (index == -1) return null;
+    final current = _tasks[index];
+    if (current.isCompleted && !current.markedIncomplete) return null;
+    _tasks[index] = current.copyWith(
+      isCompleted: true,
+      completedAt: current.completedAt ?? DateTime.now(),
+      markedIncomplete: false,
+    );
+    await _storage.saveTasks(_tasks);
+    await _notifications.rescheduleAll(
+      _tasks,
+      _readReminderSettings(),
+      force: true,
+    );
+    notifyListeners();
+    _onDataChanged?.call();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
+    return current;
+  }
+
+  /// Moves [id] into the Incomplete bucket via left swipe. Returns previous snapshot for Undo.
+  Future<TaskItem?> markTaskIncomplete(String id) async {
+    final index = _tasks.indexWhere((t) => t.id == id);
+    if (index == -1) return null;
+    final current = _tasks[index];
+    if (!current.isCompleted && current.markedIncomplete) return null;
+    _tasks[index] = current.copyWith(
+      isCompleted: false,
+      clearCompletedAt: true,
+      markedIncomplete: true,
+    );
+    await _storage.saveTasks(_tasks);
+    await _notifications.rescheduleAll(
+      _tasks,
+      _readReminderSettings(),
+      force: true,
+    );
+    notifyListeners();
+    _onDataChanged?.call();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
+    return current;
+  }
+
+  /// Pulls an incomplete or overdue task into today's active schedule.
+  Future<TaskItem?> moveTaskToToday(String id, {DateTime? now}) async {
+    final index = _tasks.indexWhere((t) => t.id == id);
+    if (index == -1) return null;
+    final current = _tasks[index];
+    final ref = now ?? DateTime.now();
+    final today = DateTime(ref.year, ref.month, ref.day);
+    final dueDay = DateTime(
+      current.dueDate.year,
+      current.dueDate.month,
+      current.dueDate.day,
+    );
+    final needsUpdate = dueDay != today ||
+        current.isCompleted ||
+        current.markedIncomplete;
+    if (!needsUpdate) return null;
+
+    _tasks[index] = current.copyWith(
+      dueDate: today,
+      isCompleted: false,
+      clearCompletedAt: true,
+      markedIncomplete: false,
+    );
+    await _storage.saveTasks(_tasks);
+    await _notifications.rescheduleAll(
+      _tasks,
+      _readReminderSettings(),
+      force: true,
+    );
+    notifyListeners();
+    _onDataChanged?.call();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
+    return current;
+  }
+
+  /// Restores an exact prior snapshot after an Undo SnackBar tap.
+  Future<void> restoreTaskSnapshot(TaskItem previous) async {
+    final index = _tasks.indexWhere((t) => t.id == previous.id);
+    if (index == -1) return;
+    _tasks[index] = previous;
+    await _storage.saveTasks(_tasks);
+    await _notifications.rescheduleAll(
+      _tasks,
+      _readReminderSettings(),
+      force: true,
+    );
+    notifyListeners();
+    _onDataChanged?.call();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
   }
 
   Future<void> toggleSubtaskComplete(String taskId, String subtaskId) async {
@@ -919,6 +1094,7 @@ class TaskProvider extends ChangeNotifier {
     await _storage.saveTasks(_tasks);
     notifyListeners();
     _onDataChanged?.call();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
   }
 
   /// Replaces local tasks (and custom types when provided) from a cloud restore
@@ -937,6 +1113,7 @@ class TaskProvider extends ChangeNotifier {
     await _storage.saveTasks(_tasks);
     await _notifications.rescheduleAll(_tasks, settings, force: true);
     notifyListeners();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
   }
 
   Future<void> rescheduleAllNotifications(ReminderSettings settings) async {
@@ -947,54 +1124,5 @@ class TaskProvider extends ChangeNotifier {
   Future<void> refreshRollingNotifications(ReminderSettings settings) async {
     if (!_loaded) return;
     await _notifications.rescheduleAll(_tasks, settings, force: false);
-  }
-
-  /// Returns filtered tasks sorted by due date, then completion state, then priority.
-  List<TaskItem> filteredTasks({DateTime? now}) {
-    final ref = now ?? DateTime.now();
-    final today = DateTime(ref.year, ref.month, ref.day);
-    final query = _searchQuery.trim().toLowerCase();
-
-    final list = _tasks.where((t) {
-      final dueDay = DateTime(t.dueDate.year, t.dueDate.month, t.dueDate.day);
-      final matchesFilter = switch (_filter) {
-        TaskFilter.all => true,
-        TaskFilter.today => !t.isCompleted && !dueDay.isAfter(today),
-        TaskFilter.upcoming => !t.isCompleted && dueDay.isAfter(today),
-        TaskFilter.completed => t.isCompleted,
-      };
-      if (!matchesFilter) return false;
-      if (query.isEmpty) return true;
-      return t.title.toLowerCase().contains(query) ||
-          t.courseOrCategory.toLowerCase().contains(query) ||
-          t.notes.toLowerCase().contains(query);
-    }).toList();
-
-    list.sort((a, b) {
-      final dateCmp = a.dueDate.compareTo(b.dueDate);
-      if (dateCmp != 0) return dateCmp;
-      if (a.isCompleted != b.isCompleted) {
-        return a.isCompleted ? 1 : -1;
-      }
-      return a.priority.index.compareTo(b.priority.index);
-    });
-
-    return list;
-  }
-
-  /// Groups filtered tasks cleanly by normalized due DateTime (year/month/day).
-  List<MapEntry<DateTime, List<TaskItem>>> groupedTasksByDate({DateTime? now}) {
-    final grouped = <DateTime, List<TaskItem>>{};
-    for (final task in filteredTasks(now: now)) {
-      final day = DateTime(
-        task.dueDate.year,
-        task.dueDate.month,
-        task.dueDate.day,
-      );
-      grouped.putIfAbsent(day, () => []).add(task);
-    }
-    final entries = grouped.entries.toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
-    return entries;
   }
 }

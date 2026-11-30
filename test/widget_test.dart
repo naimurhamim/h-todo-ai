@@ -928,4 +928,183 @@ void main() {
     expect(find.text('Tuition'), findsOneWidget);
     expect(find.byIcon(Icons.menu_book_rounded), findsWidgets);
   });
+
+  testWidgets(
+      'Swipe right completes with Undo, swipe left moves to Incomplete, and Move to Today reschedules',
+      (WidgetTester tester) async {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final past = today.subtract(const Duration(days: 2));
+
+    final seeded = [
+      TaskItem(
+        id: 't-swipe-today',
+        notificationBaseId: 501,
+        title: 'Swipeable Today Task',
+        courseOrCategory: 'CSE 410',
+        type: TaskType.assignment,
+        dueDate: today,
+        createdAt: today,
+      ),
+      TaskItem(
+        id: 't-missed-past',
+        notificationBaseId: 502,
+        title: 'Missed Past Lab',
+        courseOrCategory: 'CSE 412',
+        type: TaskType.lab,
+        dueDate: past,
+        createdAt: past,
+      ),
+    ];
+
+    SharedPreferences.setMockInitialValues({
+      'htodo_tasks_v1': jsonEncode(seeded.map((t) => t.toJson()).toList()),
+    });
+
+    await tester.pumpWidget(
+      HTodoApp(
+        storage: StorageService(),
+        notifications: NotificationService(),
+        cloudBackup: CloudBackupService.disabled(),
+        securityService: SecurityService.disabled(),
+        autoCheckUpdates: false,
+        skipSplash: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Switch to Plan Your Day -> open Incomplete (1) tab -> Move to Today.
+    await tester.tap(find.bySemanticsLabel('Plan').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Incomplete (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Missed Past Lab'), findsOneWidget);
+    expect(find.text('Move to Today'), findsOneWidget);
+
+    await tester.tap(find.text('Move to Today'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('moved to Today'), findsOneWidget);
+
+    // Switch to All -> swipe left to mark incomplete -> swipe right to complete -> Undo.
+    await tester.tap(find.text('All').last);
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.text('Swipeable Today Task'), const Offset(-320, 0));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('kept in Incomplete'), findsOneWidget);
+    expect(find.text('Incomplete (1)'), findsOneWidget);
+
+    await tester.drag(find.text('Swipeable Today Task'), const Offset(320, 0));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('marked complete'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    final restoredTitle =
+        tester.widget<Text>(find.text('Swipeable Today Task').first);
+    expect(restoredTitle.style?.decoration, TextDecoration.none);
+  });
+
+  testWidgets(
+      'Overview dynamic chips & streak, Plan search bar, and Reminder Sound selector work cleanly',
+      (WidgetTester tester) async {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    tester.view.physicalSize = const Size(390, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final seeded = [
+      TaskItem(
+        id: 't-exam-today',
+        notificationBaseId: 601,
+        title: 'Final Quantum Exam',
+        courseOrCategory: 'PHY 405',
+        type: TaskType.exam,
+        dueDate: today,
+        createdAt: today,
+      ),
+      TaskItem(
+        id: 't-done-today',
+        notificationBaseId: 602,
+        title: 'Submitted Essay',
+        courseOrCategory: 'ENG 201',
+        type: TaskType.assignment,
+        dueDate: today,
+        isCompleted: true,
+        completedAt: today.add(const Duration(hours: 9)),
+        createdAt: today,
+      ),
+    ];
+
+    SharedPreferences.setMockInitialValues({
+      'htodo_tasks_v1': jsonEncode(seeded.map((t) => t.toJson()).toList()),
+    });
+    final storage = StorageService();
+
+    await tester.pumpWidget(
+      HTodoApp(
+        storage: storage,
+        notifications: NotificationService(),
+        cloudBackup: CloudBackupService.disabled(),
+        securityService: SecurityService.disabled(),
+        autoCheckUpdates: false,
+        skipSplash: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Overview shows streak pill and only present categories (Exam, Assignment), not empty Lab.
+    expect(find.text('1d streak • 1 wk'), findsOneWidget);
+    expect(find.text('Exam'), findsWidgets);
+    expect(find.text('Assignment'), findsWidgets);
+    expect(find.text('Lab'), findsNothing);
+
+    await tester.tap(find.text('Exam').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Final Quantum Exam'), findsWidgets);
+    expect(find.text('Submitted Essay'), findsNothing);
+
+    // Plan Your Day search filters tasks live.
+    await tester.tap(find.bySemanticsLabel('Plan').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Search tasks'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Quantum');
+    await tester.pumpAndSettle();
+    expect(find.text('Final Quantum Exam'), findsOneWidget);
+    expect(find.text('Submitted Essay'), findsNothing);
+
+    // Profile -> Reminders shows 5 notification sounds and persists Chime selection.
+    await tester.tap(find.bySemanticsLabel('Profile').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Reminders'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Notification Sound'), findsOneWidget);
+    expect(find.text('Chime'), findsOneWidget);
+    expect(find.text('Bell'), findsOneWidget);
+    expect(find.text('Pulse'), findsOneWidget);
+    expect(find.text('Silent'), findsOneWidget);
+    expect(find.text('Preview'), findsOneWidget);
+    expect(find.text('System Sound'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Chime'));
+    await tester.tap(find.text('Chime'));
+    await tester.pumpAndSettle();
+
+    final savedReminder = await storage.loadReminderSettings();
+    expect(savedReminder.notificationSound, 'chime');
+  });
 }

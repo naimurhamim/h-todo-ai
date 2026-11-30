@@ -59,77 +59,6 @@ class AiParserService {
 
   final http.Client _client;
 
-  /// Sends user schedule text to the configured active AI provider,
-  /// automatically falling back to a live model if the saved model is retired.
-  Future<AiParseResult> extractTasks(
-    String userMessage,
-    AiProviderConfig config, {
-    DateTime? now,
-    List<TaskItem> existingTasks = const [],
-  }) async {
-    final trimmed = userMessage.trim();
-    if (trimmed.isEmpty) {
-      throw const AiParserException('Please enter a schedule or task message.');
-    }
-    if (!config.hasKey) {
-      throw AiParserException(
-        '${config.displayName} API key is empty. Add and save a key in Settings.',
-      );
-    }
-    if (config.model.trim().isEmpty) {
-      throw AiParserException(
-        'Model name is required for ${config.displayName}.',
-      );
-    }
-    if (config.id == AiProviderType.custom && config.baseUrl.trim().isEmpty) {
-      throw const AiParserException(
-        'Base URL is required for Custom OpenAI-Compatible provider.',
-      );
-    }
-
-    final referenceNow = now ?? DateTime.now();
-    final systemPrompt = _buildSystemPrompt(
-      referenceNow,
-      existingTasks: existingTasks,
-    );
-
-    try {
-      final rawReply = await _invokeChat(
-        config: config,
-        systemPrompt: systemPrompt,
-        userPrompt: trimmed,
-        jsonMode: true,
-        timeout: _requestTimeout,
-      );
-      return parseJsonResponse(rawReply, fallbackDate: referenceNow);
-    } on AiParserException catch (e) {
-      if (!_isModelUnavailableError(e.message, statusCode: e.statusCode)) {
-        rethrow;
-      }
-      final liveModels = await _safeFetchModels(config);
-      final fallback = liveModels.firstWhere(
-        (m) => m != config.model.trim(),
-        orElse: () => '',
-      );
-      if (fallback.isEmpty) rethrow;
-
-      final retryConfig = config.copyWith(model: fallback);
-      final rawReply = await _invokeChat(
-        config: retryConfig,
-        systemPrompt: systemPrompt,
-        userPrompt: trimmed,
-        jsonMode: true,
-        timeout: _requestTimeout,
-      );
-      final parsed = parseJsonResponse(rawReply, fallbackDate: referenceNow);
-      return AiParseResult(
-        summary: parsed.summary,
-        tasks: parsed.tasks,
-        resolvedModel: fallback,
-      );
-    }
-  }
-
   /// Processes any natural-language To-Do command (add, complete, delete,
   /// reschedule, update syllabus/notes, subtask toggle, or task query) in
   /// any language while declining non-To-Do ChatGPT prompts.
@@ -890,57 +819,6 @@ class AiParserService {
     } catch (_) {
       return null;
     }
-  }
-
-  static String _buildSystemPrompt(
-    DateTime now, {
-    List<TaskItem> existingTasks = const [],
-  }) {
-    final today = DateFormat('yyyy-MM-dd (EEEE)').format(now);
-    final pendingExisting =
-        existingTasks.where((t) => !t.isCompleted).take(25).toList();
-    final existingBlock = pendingExisting.isEmpty
-        ? ''
-        : '''
-
-Existing pending tasks already saved by the user:
-${pendingExisting.map((t) => '- ${t.title} | ${t.courseOrCategory} | ${t.dateKey} | ${t.formattedDueTime ?? 'No specific time'}').join('\n')}
-If the user repeats or adds details to one of the existing tasks above (same task on the same date/time), keep the exact same "title" and "courseOrCategory" so the app can merge updates without duplicating it.
-''';
-    return '''
-You are H-TODO AI, an academic and personal schedule extraction assistant.
-Current local date: $today.
-
-Extract EVERY actionable task, assignment, class test, exam, lab, or deadline from the user's message.
-The user may write in Bengali (বাংলা), English, or Banglish, and may include Bengali numerals (০-৯) or Bengali dates (e.g. ২১ নভেম্বর ২০২৬).$existingBlock
-
-Rules:
-1. Convert all dates (including Bengali numerals/months or relative dates like tomorrow/next Sunday) into strict "YYYY-MM-DD" format.
-2. Extract dueTime in 24-hour "HH:mm" format if explicitly mentioned (e.g. "11:59 PM" -> "23:59"), otherwise null.
-3. Preserve the course or category clearly in "courseOrCategory" (e.g. "IRE 415 – Computer Vision").
-4. Split syllabus bullets, sub-topics, or checklist items into "subtasks" as clean, readable strings in their original language (Bengali/English). Do not omit sub-points.
-5. Keep full extra context or instructions in "notes".
-6. Choose "type" from: "assignment", "classTest", "exam", "lab", "meeting", "task".
-7. Choose "priority" from: "high", "medium", "low".
-8. Write a concise 1-2 sentence "summary" in the same primary language as the user's message.
-
-Respond with ONLY a valid JSON object (no markdown fences, no commentary) matching this exact schema:
-{
-  "summary": "string",
-  "tasks": [
-    {
-      "title": "string",
-      "courseOrCategory": "string",
-      "type": "assignment|classTest|exam|lab|meeting|task",
-      "dueDate": "YYYY-MM-DD",
-      "dueTime": "HH:mm or null",
-      "priority": "high|medium|low",
-      "notes": "string",
-      "subtasks": ["string"]
-    }
-  ]
-}
-''';
   }
 
   /// Parses raw model output (optionally wrapped in markdown code fences) into [AiParseResult].

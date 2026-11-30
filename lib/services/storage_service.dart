@@ -33,6 +33,17 @@ class StorageService {
     return _prefs ??= await SharedPreferences.getInstance();
   }
 
+  /// Refreshes cached SharedPreferences entries after native widget or
+  /// background notification isolate mutations.
+  Future<void> reload() async {
+    final prefs = await _instance();
+    try {
+      await prefs.reload();
+    } catch (_) {
+      // Test or non-platform stores may not implement disk reload.
+    }
+  }
+
   Future<DateTime?> loadLastUpdatedAt() async {
     final prefs = await _instance();
     final raw = prefs.getString(_lastUpdatedAtKey);
