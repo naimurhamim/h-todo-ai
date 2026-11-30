@@ -6,6 +6,7 @@
 
   const I18N = {
     en: {
+      navDemo: 'Video Demo',
       navExplore: 'Explore App',
       navWhy: 'Why H-TODO AI',
       navDownload: 'Download',
@@ -14,13 +15,27 @@
       heroEyebrow: 'Android App • Free & Open Source',
       heroTitle: 'Turn Raw Notices & Natural Speech into an Exact Daily Plan',
       heroSubtitle:
-        'Frosted Light & Dark glass Android planner with 0-token offline quick presets, multilingual AI Auto-Plan & auto-failover, 21+ custom task icons, 99-alarm exact reminders, and quiet Google Drive sync.',
+        'Frosted Light & Dark glass Android planner with swipe Complete/Incomplete & Move-to-Today, live search, 5 reminder alert tones, controllable home-screen widgets, multilingual AI Auto-Plan, and quiet Google Drive sync.',
       heroPrimaryCta: 'Download Latest APK',
       heroSecondaryCta: 'Explore Live Interface',
+      heroStarCta: 'Star on GitHub',
       metricRecurring: 'Recurring Tasks / Cmd',
       metricAlarms: 'Rolling Exact Alarms',
       metricZeroCostVal: 'Free',
       metricZeroCost: 'Offline Presets & Free AI',
+      demoKicker: 'Real App Footage',
+      demoTitle: 'Watch Setup & Live AI in Action',
+      demoDesc:
+        'See natural-language AI scheduling in seconds, or watch the complete 2:41 walkthrough covering account creation, pasting your free API key, and live task extraction.',
+      demoGifBadge: 'Quick Loop',
+      demoGifTitle: 'Instant AI Task Extraction',
+      demoGifDesc:
+        'Give a plain command to AI Auto-Plan and watch structured tasks, due times, and checklists get organized automatically.',
+      demoVideoBadge: 'Full Tutorial • 2:41',
+      demoVideoTitle: 'Free API Key Setup & Live AI Guide',
+      demoVideoDesc:
+        'Complete phone recording: opening the AI console, copying and pasting your free API key in Profile, testing the key, and using live AI commands.',
+      demoOpenVideo: 'Open Video Fullscreen',
       exploreKicker: 'Interactive Interface Tour',
       exploreTitle: 'Explore Every Screen Like Running the Real Software',
       exploreDesc:
@@ -42,18 +57,18 @@
       why2Title: 'Multilingual AI & 21+ Custom Types',
       why2Body:
         'Extracts English, Bengali, or Banglish notices into checklists, with 21 built-in icons (Mail, Travel, Bank, Institution & more) plus your own custom categories.',
-      why3Title: 'Exact Alarms & Today-First Timeline',
+      why3Title: 'Alert Tones, Swipe & Home Widgets',
       why3Body:
-        'Custom times override defaults so alerts never double-fire inside a 99-alarm rolling queue, while All Scheduled opens straight to Today.',
+        'Swipe right/left for Complete & Incomplete, pick from 5 alert sounds with Mark Done & Snooze 1h notification buttons, or control tasks directly from 2 Android home widgets.',
       why4Title: 'Quiet Private Google Drive Sync',
       why4Body:
         'Syncs silently in the background to your personal Drive without repeated sign-in prompts or popups, plus portable JSON Export/Import.',
-      why5Title: 'Free BYOK + Auto-Failover',
+      why5Title: 'Step-by-Step Guidebook & Auto-Failover',
       why5Body:
-        'Add free keys from Groq, Gemini, OpenRouter, or Grok (with backup keys) — switches models or providers automatically if a quota limit hits.',
-      why6Title: 'PIN + Biometric Lock & Auto Updates',
+        'Built-in EN/বাংলা walkthrough to grab free Groq, Gemini, or OpenRouter keys with backup key failover if a rate limit hits.',
+      why6Title: 'Search, PIN Lock & Dynamic Overview',
       why6Body:
-        '4-digit PIN and fingerprint unlock keep plans and keys private inside a Light & Dark Glass UI with quiet GitHub update alerts.',
+        'Live task search, dynamic category chips, 7-day focus streak, 4-digit PIN + fingerprint lock, and lean 57 MB R8 Android builds.',
       downloadTitle: 'Download H-TODO AI for Android',
       downloadDesc:
         'Install the latest verified release APK directly from GitHub Releases. Includes in-app update checking so future upgrades notify you inside Profile.',
@@ -74,6 +89,7 @@
         'Building clean, privacy-respecting productivity and AI-assisted mobile tools focused on fast offline UX, reliable local alarms, and practical student and personal workflows.'
     },
     bn: {
+      navDemo: 'ভিডিও ডেমো',
       navExplore: 'অ্যাপ এক্সপ্লোর',
       navWhy: 'কেন সেরা',
       navDownload: 'ডাউনলোড',
@@ -82,13 +98,27 @@
       heroEyebrow: 'অ্যান্ড্রয়েড অ্যাপ • সম্পূর্ণ ফ্রি ও ওপেন সোর্স',
       heroTitle: 'যেকোনো নোটিশ বা সাধারণ কথায় তৈরি করুন নিখুঁত দৈনিক প্ল্যান',
       heroSubtitle:
-        'আধুনিক লাইট ও ডার্ক গ্লাস ডিজাইনে তৈরি H-TODO AI-তে আছে ০-টোকেনের অফলাইন কুইক প্রিসেট, বাংলা-ইংরেজি AI অটো-প্ল্যান ও অটো-ফেইলওভার, ২১+ কাস্টম টাস্ক আইকন, ৯৯-অ্যালার্ম এক্স্যাক্ট রিমাইন্ডার এবং নীরব Google Drive ব্যাকআপ।',
+        'আধুনিক লাইট ও ডার্ক গ্লাস ডিজাইনে তৈরি H-TODO AI-তে আছে সোয়াইপ Complete/Incomplete ও Move-to-Today, লাইভ সার্চ, ৫টি অ্যালার্ট সাউন্ড, কন্ট্রোলেবল হোম স্ক্রিন উইজেট, বহুভাষিক AI অটো-প্ল্যান এবং Google Drive ব্যাকআপ।',
       heroPrimaryCta: 'সর্বশেষ APK ডাউনলোড করুন',
       heroSecondaryCta: 'ইন্টারফেস ডেমো দেখুন',
+      heroStarCta: 'GitHub-এ স্টার দিন',
       metricRecurring: 'টাস্ক প্রতি কমান্ডে',
       metricAlarms: 'রোলিং এক্স্যাক্ট অ্যালার্ম',
       metricZeroCostVal: 'ফ্রি',
       metricZeroCost: 'অফলাইন প্রিসেট ও ফ্রি AI',
+      demoKicker: 'সরাসরি অ্যাপের ভিডিও',
+      demoTitle: 'অ্যাকাউন্ট সেটআপ ও লাইভ AI ডেমো দেখুন',
+      demoDesc:
+        'কয়েক সেকেন্ডে বাংলা-ইংরেজি কমান্ডে টাস্ক তৈরি দেখুন, অথবা ২:৪১ মিনিটের পূর্ণ টিউটোরিয়ালে দেখুন কীভাবে ফ্রি API কী নিয়ে বসিয়ে লাইভ AI চালাতে হয়।',
+      demoGifBadge: 'দ্রুত ডেমো',
+      demoGifTitle: 'কমান্ড থেকেই অটোমেটিক টাস্ক তৈরি',
+      demoGifDesc:
+        'AI Auto-Plan-কে সাধারণ ভাষায় বলুন—সময়, তারিখ ও চেকলিস্টসহ টাস্ক সাথে সাথেই তৈরি হয়ে যাবে।',
+      demoVideoBadge: 'পূর্ণ টিউটোরিয়াল • ২:৪১',
+      demoVideoTitle: 'ফ্রি API কী সেটআপ ও লাইভ AI ব্যবহার',
+      demoVideoDesc:
+        'অ্যাকাউন্ট খোলা, ফ্রি API কী কপি করে Profile-এ পেস্ট ও টেস্ট করা থেকে শুরু করে লাইভ AI-এর পুরো ধাপগুলো ভিডিওতে দেখুন।',
+      demoOpenVideo: 'ফুলস্ক্রিনে ভিডিও দেখুন',
       exploreKicker: 'ইন্টারেক্টিভ ইন্টারফেস ট্যুর',
       exploreTitle: 'অ্যাপটি চালানোর মতোই প্রতিটি স্ক্রিন ঘুরে দেখুন',
       exploreDesc:
@@ -110,18 +140,18 @@
       why2Title: 'বহুভাষিক AI ও ২১+ কাস্টম টাস্ক টাইপ',
       why2Body:
         'বাংলা, ইংরেজি ও বাংলিশ নোটিশ থেকে চেকলিস্ট বানায়; আছে Mail, Travel, Bank, Institution-সহ ২১টি আইকন এবং নিজস্ব কাস্টম টাইপ তৈরির সুবিধা।',
-      why3Title: 'সঠিক অ্যালার্ম ও আজকের দিন-কেন্দ্রিক টাইমলাইন',
+      why3Title: 'সোয়াইপ, ৫টি অ্যালার্ট টোন ও হোম উইজেট',
       why3Body:
-        'টাস্কে কাস্টম সময় থাকলে ডিফল্ট অ্যালার্ট বন্ধ থাকে যাতে ডাবল অ্যালার্ম না বাজে, আর All Scheduled খুললেই সরাসরি আজকের শিডিউল সামনে আসে।',
+        'ডানে/বামে স্লাইডে Complete ও Incomplete, নোটিফিকেশন থেকেই Mark Done ও Snooze 1h, এবং অ্যান্ড্রয়েড হোম স্ক্রিনে ২টি রিসাইজেবল গ্লাস উইজেট।',
       why4Title: 'নীরব ও ব্যক্তিগত Google Drive সিঙ্ক',
       why4Body:
         'অ্যাপে ঢুকলে কোনো বিরক্তিকর সাইন-ইন পপআপ বা বারবার ব্যাকআপ নোটিফিকেশন ছাড়াই আপনার Drive-এ নীরবে সেভ হয়; সাথে অফলাইন JSON এক্সপোর্ট/ইমপোর্ট।',
-      why5Title: 'ফ্রি BYOK ও অটো মডেল ফেইলওভার',
+      why5Title: 'বিস্তারিত বাংলা/EN গাইড ও অটো-ফেইলওভার',
       why5Body:
-        'Groq, Gemini, OpenRouter বা Grok-এর ফ্রি কী (একাধিক ব্যাকআপ কী-সহ) দিন — এক মডেলে লিমিট শেষ হলে স্বয়ংক্রিয়ভাবে পরের মডেল বা প্রোভাইডারে সুইচ করে।',
-      why6Title: 'PIN + ফিঙ্গারপ্রিন্ট ও অটো আপডেট',
+        'ফ্রি Groq, Gemini বা OpenRouter কী বের করার ধাপে ধাপে গাইডবুক এবং একাধিক ব্যাকআপ কী দিলে অটো-ফেইলওভার সাপোর্ট।',
+      why6Title: 'সার্চ, ডাইনামিক Overview ও PIN লক',
       why6Body:
-        'অ্যাপ ও API কী সুরক্ষিত রাখতে ৪-ডিজিট PIN ও ফিঙ্গারপ্রিন্ট লক, সাথে Light ও Dark Glass UI এবং নীরব GitHub আপডেট অ্যালার্ট।',
+        'ইনস্ট্যান্ট সার্চ, ডাইনামিক ক্যাটাগরি চিপ ও ৭-দিনের স্ট্রিক, ৪-ডিজিট PIN + ফিঙ্গারপ্রিন্ট লক এবং হালকা R8 রিলিজ APK।',
       downloadTitle: 'অ্যান্ড্রয়েডের জন্য H-TODO AI ডাউনলোড করুন',
       downloadDesc:
         'GitHub Releases থেকে সরাসরি সর্বশেষ ভেরিফায়েড APK ডাউনলোড করুন। অ্যাপের Profile সেকশন থেকেই ভবিষ্যতের নতুন ভার্সন চেক ও আপডেট করা যায়।',

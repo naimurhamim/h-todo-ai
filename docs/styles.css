@@ -2105,10 +2105,113 @@ html[data-theme="light"] .icon-sun {
 }
 
 /* =========================================================
+   Live AI Demo & Video Tutorial Section
+   ========================================================= */
+
+.demo-section {
+  padding: 28px 0 46px;
+}
+
+.demo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.demo-card {
+  border-radius: var(--radius-xl);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.demo-card-top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.demo-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.demo-card-top h3 {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+
+.demo-card-top p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.demo-media-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.demo-phone-frame {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #0b0e14;
+  border: 1px solid var(--phone-bezel);
+  box-shadow: var(--glass-shadow);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+}
+
+.demo-gif-img,
+.demo-video-player {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 460px;
+  object-fit: contain;
+}
+
+.demo-card-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.demo-open-btn {
+  font-size: 0.84rem;
+  padding: 8px 14px;
+}
+
+/* =========================================================
    Responsive Breakpoints (Mobile-First Polish)
    ========================================================= */
 
 @media (max-width: 1023px) {
+  .demo-grid {
+    grid-template-columns: 1fr;
+  }
+
   .explore-stage {
     grid-template-columns: 1fr;
     gap: 0;
