@@ -176,7 +176,22 @@ class _OverviewScreenState extends State<OverviewScreen> {
         .where((t) => !t.isCompleted)
         .toList()
       ..sort(sortByDueAndPriority);
-    final nextTask = pendingSorted.isNotEmpty ? pendingSorted.first : null;
+    final activeUpcoming = pendingSorted
+        .where((t) => !t.isInIncompleteSection(today))
+        .toList();
+    final futureUpcoming = activeUpcoming.where((t) {
+      final dueAt = DateTime(
+        t.dueDate.year,
+        t.dueDate.month,
+        t.dueDate.day,
+        t.dueHour ?? 23,
+        t.dueMinute ?? 59,
+      );
+      return !dueAt.isBefore(now);
+    }).toList();
+    final nextTask = futureUpcoming.isNotEmpty
+        ? futureUpcoming.first
+        : (activeUpcoming.isNotEmpty ? activeUpcoming.first : null);
 
     final todayRemaining = pendingSorted
         .where((t) => _normalize(t.dueDate) == today)

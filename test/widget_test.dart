@@ -991,6 +991,9 @@ void main() {
     await tester.tap(find.text('Move to Today'));
     await tester.pumpAndSettle();
     expect(find.textContaining('moved to Today'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('moved to Today'), findsNothing);
 
     // Switch to All -> swipe left to mark incomplete -> swipe right to complete -> Undo.
     await tester.tap(find.text('All').last);
@@ -1007,6 +1010,7 @@ void main() {
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('marked complete'), findsNothing);
     final restoredTitle =
         tester.widget<Text>(find.text('Swipeable Today Task').first);
     expect(restoredTitle.style?.decoration, TextDecoration.none);

@@ -305,8 +305,8 @@ class _TaskCardState extends State<TaskCard> {
         },
         background: _SwipeActionBackdrop(
           alignment: Alignment.centerLeft,
-          color: colors.success.withValues(alpha: 0.18),
-          foreground: colors.success,
+          color: colors.textPrimary.withValues(alpha: 0.12),
+          foreground: colors.textPrimary,
           icon: Icons.check_circle_rounded,
           label: 'Complete',
         ),

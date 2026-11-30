@@ -60,10 +60,12 @@ class NextUpWidgetProvider : AppWidgetProvider() {
                     views.setTextViewText(R.id.next_countdown, "Clear")
                     views.setTextColor(R.id.next_countdown, secondaryColor)
                     views.setTextViewText(R.id.next_title, "All caught up")
-                    views.setTextViewText(
-                        R.id.next_meta,
-                        "Tap + or AI to schedule your next task",
-                    )
+                    val emptyMeta = if (snapshot.incompleteTasks.isNotEmpty()) {
+                        "${snapshot.incompleteTasks.size} incomplete in app • Tap + or AI"
+                    } else {
+                        "Tap + or AI to schedule your next task"
+                    }
+                    views.setTextViewText(R.id.next_meta, emptyMeta)
                     views.setViewVisibility(R.id.next_btn_done, View.GONE)
                 } else {
                     val countdown = WidgetTaskStore.formatNextCountdown(next, snapshot.todayKey)

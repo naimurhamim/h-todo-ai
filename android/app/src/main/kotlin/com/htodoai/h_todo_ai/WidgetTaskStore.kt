@@ -70,16 +70,23 @@ internal object WidgetTaskStore {
                 ),
             )
 
-        val nextUp = parsed
-            .filter { !it.isCompleted }
-            .minWithOrNull(
-                compareBy<WidgetTask>(
-                    { it.dueDateKey },
-                    { it.dueHour ?: 23 },
-                    { it.dueMinute ?: 59 },
-                    { it.priorityRank },
-                ),
-            )
+        val nowMs = System.currentTimeMillis()
+        val activeUpcoming = parsed.filter {
+            !it.isCompleted && !it.markedIncomplete && it.dueDateKey >= todayKey
+        }
+        val futureUpcoming = activeUpcoming.filter {
+            val cal = parseDueCalendar(it)
+            cal == null || cal.timeInMillis >= nowMs
+        }
+        val nextPool = if (futureUpcoming.isNotEmpty()) futureUpcoming else activeUpcoming
+        val nextUp = nextPool.minWithOrNull(
+            compareBy<WidgetTask>(
+                { it.dueDateKey },
+                { it.dueHour ?: 23 },
+                { it.dueMinute ?: 59 },
+                { it.priorityRank },
+            ),
+        )
 
         return WidgetSnapshot(
             todayKey = todayKey,
