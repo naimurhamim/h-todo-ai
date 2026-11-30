@@ -1,7 +1,13 @@
 <div align="center">
-  <img src="assets/images/app_logo.png" alt="H-TODO AI Logo" width="84" />
-  <h1>H-TODO AI</h1>
-  <p><strong>AI-powered glassmorphic Android task &amp; academic schedule planner in English, Bengali, and Banglish</strong></p>
+  <a href="https://aitodo.naimurrashid.dev">
+    <img src="docs/assets/social-preview.png" alt="H-TODO AI Banner" width="100%" />
+  </a>
+
+  <br /><br />
+
+  <p>
+    <strong>An offline-first Flutter Android task planner with BYOK AI scheduling in English, Bengali, and Banglish.</strong>
+  </p>
 
   <p>
     <a href="https://github.com/naimurhamim/h-todo-ai/releases/latest">
@@ -14,90 +20,103 @@
       <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
     </a>
     <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square" alt="Android" />
-    <img src="https://img.shields.io/badge/Built%20with-Flutter-02569B?style=flat-square" alt="Flutter" />
+    <img src="https://img.shields.io/badge/Flutter-Dart-02569B?style=flat-square" alt="Flutter" />
   </p>
 
   <p>
-    <a href="https://aitodo.naimurrashid.dev">Interactive Showcase Website</a> &middot;
-    <a href="https://github.com/naimurhamim/h-todo-ai/releases/latest">Download Latest APK</a> &middot;
-    <a href="https://aitodo.naimurrashid.dev/#demo">Watch Full Video Tutorial</a>
+    <a href="https://github.com/naimurhamim/h-todo-ai/releases/latest"><strong>Download Latest APK</strong></a>
+    &nbsp;&middot;&nbsp;
+    <a href="https://aitodo.naimurrashid.dev">Live Website</a>
+    &nbsp;&middot;&nbsp;
+    <a href="https://aitodo.naimurrashid.dev/#demo">Watch Setup Tutorial</a>
   </p>
 </div>
 
 ---
 
-## Live Demo & Setup Walkthrough
+## Demo
 
 <table>
   <tr>
-    <th width="50%">AI Auto-Plan Live Demo</th>
-    <th width="50%">Complete Setup &amp; API Key Tutorial (2:41)</th>
+    <th width="50%">AI Auto-Plan in Action</th>
+    <th width="50%">Full Setup &amp; API Key Tutorial (2:41)</th>
   </tr>
   <tr>
     <td align="center" valign="top">
       <img src="docs/assets/media/ai-auto-plan-demo.gif" alt="H-TODO AI natural-language task creation demo" width="260" />
-      <p><sub>Type or paste any schedule in English, Bengali, or Banglish — tasks, checklists, and deadlines appear instantly.</sub></p>
+      <p><sub>Describe tasks naturally in English, Bengali, or Banglish to generate schedules and checklists instantly.</sub></p>
     </td>
     <td align="center" valign="top">
       <a href="https://aitodo.naimurrashid.dev/#demo">
-        <img src="docs/assets/media/tutorial-poster.jpg" alt="H-TODO AI Full Setup and Live AI Video Tutorial" width="230" />
+        <img src="docs/assets/media/tutorial-poster.jpg" alt="H-TODO AI setup and live AI tutorial video" width="230" />
       </a>
       <p>
-        <a href="https://aitodo.naimurrashid.dev/#demo"><strong>Watch on Showcase Site (Streaming Player)</strong></a><br />
-        <a href="docs/assets/media/setup-and-ai-tutorial.mp4">Direct MP4 Video File</a>
+        <a href="https://aitodo.naimurrashid.dev/#demo"><strong>Watch Video on Website</strong></a>
+        &nbsp;&middot;&nbsp;
+        <a href="docs/assets/media/setup-and-ai-tutorial.mp4">Direct MP4</a>
       </p>
-      <p><sub>Step-by-step walkthrough: creating a free AI console account, copying &amp; pasting the API key in Profile, testing, and using live AI Auto-Plan.</sub></p>
+      <p><sub>Walkthrough of getting a free API key, adding it in the app, and using live AI Auto-Plan.</sub></p>
     </td>
   </tr>
 </table>
 
 ---
 
-## What Makes H-TODO AI Different
+## Key Features
 
-- **Swipe Gestures & Incomplete Bucket:** Right-swipe any task card to complete (warm orange tint + haptic feedback + top floating `Undo / OK` bar), or left-swipe (neutral gray tint) to hold it in `Incomplete`. Missed past tasks gather automatically in `Incomplete` with a one-tap `Move to Today` button.
-- **Fast Search & Dynamic Overview:** Instant live search bar in `Plan Your Day` filtering across titles, courses, notes, and subtasks; dynamic `Overview` filter chips displaying only active categories plus `Incomplete`, alongside a 7-day focus and streak badge.
-- **Native Controllable Android Home Widgets:** Two resizable Light/Dark glassmorphic widgets (`Today & Tasks` with direct task checkboxes, progress bar, `+`, and `AI`; `Next Up Focus` with live upcoming countdown and 1-tap `Done`).
-- **Custom Notification Sounds & Quick Actions:** Five reminder tones (`Default`, `Chime`, `Bell`, `Pulse`, `Silent`) with built-in `Preview` and `System Sound` controls in Profile -> Reminders, plus `Mark Done` and `Snooze 1h` buttons directly on Android notifications.
-- **Multilingual AI Auto-Plan + Bilingual API Key Guidebook:** Paste class notices, exam schedules, or syllabi in English, Bengali (`বাংলা`), or Banglish for structured task and checklist extraction. Includes a built-in step-by-step **API Key Guidebook** (English default + Bengali toggle) for Groq, Gemini, OpenRouter, and Grok.
-- **Offline Quick Presets & 400-Task Recurring Engine:** One-tap 0-token offline Q&A (`Today`, `Tomorrow`, `This Week`, `Next Due`, `Overdue`, `Summary`) and recurring templates expanding up to **400 tasks / 366 days** locally in ~1–2 seconds with `bulk_delete`, `bulk_reschedule`, `bulk_update`, and `bulk_complete` + top floating `Undo / OK`.
-- **Multi-Provider BYOK AI & Atomic Auto-Failover:** Use free API keys (including comma-separated backup keys) for **Groq**, Google Gemini, OpenRouter, xAI Grok, or any custom OpenAI-compatible API with automatic failover across models and providers.
-- **Strict Exact Alarms & 99-Alarm Rolling Window:** Default reminders at `4:00 PM` day-before and `10:00 PM` due-day (or exact custom time without double-firing), cleanly synced across a 99-alarm rolling queue.
-- **21 Built-in Categories & Custom Types:** Automatic EN/BN category detection plus `+ Custom` task types with a 30-icon picker synced across tasks and backups.
-- **Privacy, App Lock, Private Google Drive Sync & Lean R8 Build:** Optional 4-digit PIN & biometric lock, silent background Google Drive (`appDataFolder`) sync + portable JSON export/import, GitHub update alerts, and Android R8 code & resource shrinking (`57.35 MB` release APK).
+- **Natural-Language AI Planning** — Turn plain notes or class notices in English, Bengali, or Banglish into structured tasks, subtasks, and deadlines.
+- **Bring Your Own Free API Key (BYOK)** — Works with Groq, Google Gemini, OpenRouter, xAI Grok, and custom OpenAI-compatible endpoints with automatic provider failover. Includes a built-in step-by-step setup guide in English and Bengali.
+- **Offline-First & Ad-Free** — Core planning, search, filters, and recurring tasks work completely offline with no account, no ads, and no tracking.
+- **Interactive Android Home Widgets** — Check off daily tasks and track your next upcoming deadline directly from your home screen with `Today & Tasks` and `Next Up Focus` widgets.
+- **Exact Reminders & Quick Actions** — Reliable offline notifications with 5 built-in alert sounds and `Mark Done` / `Snooze 1h` buttons right from the notification shade.
+- **Fast Daily Workflow** — Swipe to complete or mark incomplete with floating Undo, filter active categories, and track your 7-day focus streak.
+- **Privacy & Optional Backup** — Lock the app with PIN or biometrics, export/import local JSON backups, or enable optional private Google Drive sync.
+- **Light & Dark Glass UI** — Clean Liquid Glass design tailored for everyday readability on Android.
 
-## Interactive Showcase Website (`docs/`)
+---
 
-Hosted via GitHub Pages at **https://aitodo.naimurrashid.dev** (`docs/CNAME`):
-- Embedded AI demo GIF and streaming MP4 setup tutorial player (`#demo`).
-- Interactive desktop and mobile glassmorphism phone simulator covering all 4 screens (`Overview`, `Plan Your Day`, `AI Auto-Plan`, `Profile & Security`) with curved SVG callouts and mobile hotspot pins.
-- Bilingual `EN / বাংলা` switch, synced Light/Dark Glass toggle, live GitHub Releases APK download link, and direct `Star on GitHub` CTA.
+## Installation
 
-## Local Setup
+1. Download the latest APK from [GitHub Releases](https://github.com/naimurhamim/h-todo-ai/releases/latest) and install it on your Android device.
+2. Start planning immediately offline — no login required.
+3. *(Optional)* Open **Profile -> AI API Keys** and follow the in-app **API Key Guidebook** to connect a free AI key in a couple of minutes.
 
-1. Place your Google Sign-In Android OAuth config at `android/app/google-services.json` (gitignored; required only if building Google Drive Sync).
-2. Install dependencies:
-   ```bash
-   flutter pub get
-   ```
-3. Run static analysis and tests:
-   ```bash
-   flutter analyze
-   flutter test
-   ```
-4. Build or run on Android:
-   ```bash
-   flutter run
-   flutter build apk --release
-   ```
+---
+
+## Tech Stack
+
+- **Framework:** Flutter (Dart)
+- **Platform:** Android (Native Home Screen Widgets & Exact Alarms)
+- **AI Providers:** BYOK REST clients (Groq, Gemini, OpenRouter, xAI Grok)
+- **Storage & Sync:** Offline local storage, portable JSON backup, optional Google Drive sync
+
+---
+
+## Build from Source
+
+```bash
+git clone https://github.com/naimurhamim/h-todo-ai.git
+cd h-todo-ai
+flutter pub get
+flutter run
+```
+
+Run tests or build a release APK:
+
+```bash
+flutter analyze
+flutter test
+flutter build apk --release
+```
+
+> **Note:** Google Drive Sync is optional. Add your own `android/app/google-services.json` only if you want to compile with Google Sign-In enabled.
+
+---
 
 ## License
 
-Released under the [MIT License](LICENSE).
+This project is licensed under the [MIT License](LICENSE).
 
-## Developer
+## Author
 
-- **Name:** MD Naimur Rashid
-- **Website:** https://naimurrashid.dev/
-- **GitHub:** https://github.com/naimurhamim
-- **LinkedIn:** https://www.linkedin.com/in/md-naimur-rashid/
+**MD Naimur Rashid** — [Website](https://naimurrashid.dev/) &middot; [GitHub](https://github.com/naimurhamim) &middot; [LinkedIn](https://www.linkedin.com/in/md-naimur-rashid/)
