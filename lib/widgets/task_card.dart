@@ -21,6 +21,11 @@ class TaskCard extends StatefulWidget {
     this.onSwipeComplete,
     this.onSwipeIncomplete,
     this.onMoveToToday,
+    this.onLongPress,
+    this.onTogglePin,
+    this.onStartFocus,
+    this.selectionMode = false,
+    this.isSelected = false,
     this.compact = false,
   });
 
@@ -32,6 +37,11 @@ class TaskCard extends StatefulWidget {
   final VoidCallback? onSwipeComplete;
   final VoidCallback? onSwipeIncomplete;
   final VoidCallback? onMoveToToday;
+  final VoidCallback? onLongPress;
+  final VoidCallback? onTogglePin;
+  final VoidCallback? onStartFocus;
+  final bool selectionMode;
+  final bool isSelected;
   final bool compact;
 
   @override
@@ -49,61 +59,91 @@ class _TaskCardState extends State<TaskCard> {
     final done = task.isCompleted;
     final completedSubtasks = task.subtasks.where((s) => s.isCompleted).length;
     final canExpand = !widget.compact &&
+        !widget.selectionMode &&
         (task.subtasks.isNotEmpty ||
             task.notes.trim().isNotEmpty ||
-            widget.onDelete != null);
+            widget.onDelete != null ||
+            widget.onTogglePin != null ||
+            widget.onStartFocus != null);
 
-    final card = GlassContainer(
-      borderRadius: AppRadius.lg,
-      blur: 0,
-      elevated: !done,
-      borderColor: colors.glassBorder,
-      onTap: widget.onTap,
-      padding: EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: widget.compact ? AppSpacing.sm : AppSpacing.md,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Semantics(
-                label: done
-                    ? 'Mark ${task.title} as incomplete'
-                    : 'Mark ${task.title} as complete',
-                button: true,
-                checked: done,
-                child: InkResponse(
-                  onTap: widget.onToggleComplete,
-                  radius: 24,
-                  child: SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Center(
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: done ? colors.primary : colors.surfaceSubtle,
-                          border: Border.all(
-                            color: done ? colors.primary : colors.glassBorder,
-                            width: 1.2,
+    final card = GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onLongPress: widget.onLongPress,
+      child: GlassContainer(
+        borderRadius: AppRadius.lg,
+        blur: 0,
+        elevated: !done || widget.isSelected,
+        borderColor: widget.selectionMode && widget.isSelected
+            ? colors.primary
+            : colors.glassBorder,
+        onTap: widget.onTap,
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: widget.compact ? AppSpacing.sm : AppSpacing.md,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Semantics(
+                  label: widget.selectionMode
+                      ? (widget.isSelected
+                          ? 'Deselect ${task.title}'
+                          : 'Select ${task.title}')
+                      : (done
+                          ? 'Mark ${task.title} as incomplete'
+                          : 'Mark ${task.title} as complete'),
+                  button: true,
+                  checked: widget.selectionMode ? widget.isSelected : done,
+                  child: InkResponse(
+                    onTap: widget.selectionMode
+                        ? widget.onTap
+                        : widget.onToggleComplete,
+                    radius: 24,
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: widget.selectionMode
+                                ? (widget.isSelected
+                                    ? colors.primary
+                                    : colors.surfaceSubtle)
+                                : (done ? colors.primary : colors.surfaceSubtle),
+                            border: Border.all(
+                              color: (widget.selectionMode && widget.isSelected) ||
+                                      (!widget.selectionMode && done)
+                                  ? colors.primary
+                                  : colors.glassBorder,
+                              width: 1.2,
+                            ),
                           ),
-                        ),
-                        child: Icon(
-                          done ? Icons.check_rounded : taskIconForItem(task),
-                          size: AppIconSize.md,
-                          color: done ? colors.onPrimary : colors.textPrimary,
+                          child: Icon(
+                            widget.selectionMode
+                                ? (widget.isSelected
+                                    ? Icons.check_rounded
+                                    : taskIconForItem(task))
+                                : (done
+                                    ? Icons.check_rounded
+                                    : taskIconForItem(task)),
+                            size: AppIconSize.md,
+                            color: (widget.selectionMode && widget.isSelected) ||
+                                    (!widget.selectionMode && done)
+                                ? colors.onPrimary
+                                : colors.textPrimary,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
@@ -111,6 +151,14 @@ class _TaskCardState extends State<TaskCard> {
                   children: [
                     Row(
                       children: [
+                        if (task.isPinned) ...[
+                          Icon(
+                            Icons.push_pin_rounded,
+                            size: 14,
+                            color: colors.primary,
+                          ),
+                          const SizedBox(width: 4),
+                        ],
                         Expanded(
                           child: Text(
                             task.title,
@@ -191,6 +239,11 @@ class _TaskCardState extends State<TaskCard> {
                       runSpacing: AppSpacing.xs,
                       children: [
                         _GlassTag(label: taskLabelForItem(task)),
+                        if (!task.hasDueDate)
+                          const _GlassTag(
+                            icon: Icons.inbox_rounded,
+                            label: 'Inbox',
+                          ),
                         if (task.formattedDueTime != null)
                           _GlassTag(
                             icon: Icons.schedule_rounded,
@@ -264,27 +317,31 @@ class _TaskCardState extends State<TaskCard> {
                 ),
             ],
           ),
-          AnimatedCrossFade(
-            firstChild: const SizedBox.shrink(),
-            secondChild: _ExpandedDropSection(
-              task: task,
-              onToggleSubtask: widget.onToggleSubtask,
-              onOpenDetail: widget.onTap,
-              onDelete: widget.onDelete,
+          if (canExpand)
+            AnimatedCrossFade(
+              firstChild: const SizedBox.shrink(),
+              secondChild: _ExpandedDropSection(
+                task: task,
+                onToggleSubtask: widget.onToggleSubtask,
+                onOpenDetail: widget.onTap,
+                onTogglePin: widget.onTogglePin,
+                onStartFocus: widget.onStartFocus,
+                onDelete: widget.onDelete,
+              ),
+              crossFadeState: _expanded
+                  ? CrossFadeState.showSecond
+                  : CrossFadeState.showFirst,
+              duration: const Duration(milliseconds: 200),
+              sizeCurve: Curves.easeOutCubic,
             ),
-            crossFadeState: _expanded
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
-            duration: const Duration(milliseconds: 200),
-            sizeCurve: Curves.easeOutCubic,
-          ),
         ],
       ),
+    ),
     );
 
     final canSwipeRight = widget.onSwipeComplete != null;
     final canSwipeLeft = widget.onSwipeIncomplete != null;
-    if (!canSwipeRight && !canSwipeLeft) {
+    if (widget.selectionMode || (!canSwipeRight && !canSwipeLeft)) {
       return card;
     }
 
@@ -427,12 +484,16 @@ class _ExpandedDropSection extends StatelessWidget {
     required this.task,
     required this.onToggleSubtask,
     required this.onOpenDetail,
+    required this.onTogglePin,
+    required this.onStartFocus,
     required this.onDelete,
   });
 
   final TaskItem task;
   final void Function(String subtaskId)? onToggleSubtask;
   final VoidCallback onOpenDetail;
+  final VoidCallback? onTogglePin;
+  final VoidCallback? onStartFocus;
   final VoidCallback? onDelete;
 
   @override
@@ -499,22 +560,40 @@ class _ExpandedDropSection extends StatelessWidget {
             ),
           ],
           const SizedBox(height: AppSpacing.sm),
-          Row(
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: onOpenDetail,
-                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                    label: const Text(
-                      'Details',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+              TextButton.icon(
+                onPressed: onOpenDetail,
+                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                label: const Text('Details'),
+              ),
+              if (onStartFocus != null)
+                TextButton.icon(
+                  onPressed: onStartFocus,
+                  icon: Icon(
+                    Icons.timer_outlined,
+                    size: 16,
+                    color: colors.primary,
+                  ),
+                  label: Text(
+                    'Focus',
+                    style: TextStyle(color: colors.primary),
                   ),
                 ),
-              ),
+              if (onTogglePin != null)
+                TextButton.icon(
+                  onPressed: onTogglePin,
+                  icon: Icon(
+                    task.isPinned
+                        ? Icons.push_pin_rounded
+                        : Icons.push_pin_outlined,
+                    size: 16,
+                  ),
+                  label: Text(task.isPinned ? 'Unpin' : 'Pin'),
+                ),
               if (onDelete != null)
                 TextButton.icon(
                   onPressed: onDelete,

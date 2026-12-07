@@ -57,14 +57,41 @@ class HomeWidgetService {
     }
   }
 
+  /// Returns and clears any pending text shared from another Android app.
+  static Future<String?> consumeInitialSharedText() async {
+    if (!_isAndroid) return null;
+    try {
+      final raw = await _channel.invokeMethod<String>(
+        'consumePendingSharedText',
+      );
+      final cleaned = raw?.trim();
+      return (cleaned == null || cleaned.isEmpty) ? null : cleaned;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Listens for live `add_task` / `open_ai` widget intents while the app is open.
   static void listenForWidgetActions(void Function(String action) onAction) {
+    listenForNativeEvents(onWidgetAction: onAction);
+  }
+
+  /// Listens for live native widget actions and incoming Android text shares.
+  static void listenForNativeEvents({
+    void Function(String action)? onWidgetAction,
+    void Function(String sharedText)? onSharedText,
+  }) {
     if (!_isAndroid) return;
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'onWidgetAction') {
         final raw = call.arguments?.toString().trim();
         if (raw != null && raw.isNotEmpty) {
-          onAction(raw);
+          onWidgetAction?.call(raw);
+        }
+      } else if (call.method == 'onSharedText') {
+        final raw = call.arguments?.toString().trim();
+        if (raw != null && raw.isNotEmpty) {
+          onSharedText?.call(raw);
         }
       }
     });

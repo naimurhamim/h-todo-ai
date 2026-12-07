@@ -18,9 +18,16 @@ import 'api_keys_screen.dart';
 
 /// Frosted conversational schedule parser backed by the active AI provider.
 class AiChatScreen extends StatefulWidget {
-  const AiChatScreen({super.key, required this.onGoToSettings});
+  const AiChatScreen({
+    super.key,
+    required this.onGoToSettings,
+    this.initialSharedText,
+    this.sharedTextSignal = 0,
+  });
 
   final VoidCallback onGoToSettings;
+  final String? initialSharedText;
+  final int sharedTextSignal;
 
   @override
   State<AiChatScreen> createState() => _AiChatScreenState();
@@ -45,6 +52,32 @@ class _AiChatScreenState extends State<AiChatScreen> {
   List<TaskItem> _pendingUndoTasks = const [];
   Timer? _undoBannerTimer;
   bool _showPresets = true;
+  int _handledSharedSignal = 0;
+  bool _showSharedNotice = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _consumeSharedTextIfNeeded();
+  }
+
+  @override
+  void didUpdateWidget(covariant AiChatScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _consumeSharedTextIfNeeded();
+  }
+
+  void _consumeSharedTextIfNeeded() {
+    final incoming = widget.initialSharedText?.trim() ?? '';
+    if (widget.sharedTextSignal > _handledSharedSignal && incoming.isNotEmpty) {
+      _handledSharedSignal = widget.sharedTextSignal;
+      _inputCtrl.value = TextEditingValue(
+        text: incoming,
+        selection: TextSelection.collapsed(offset: incoming.length),
+      );
+      _showSharedNotice = true;
+    }
+  }
 
   @override
   void dispose() {
@@ -95,6 +128,9 @@ class _AiChatScreenState extends State<AiChatScreen> {
 
     if (overrideText == null) {
       _inputCtrl.clear();
+    }
+    if (_showSharedNotice) {
+      setState(() => _showSharedNotice = false);
     }
     final deletedTasks = await chatProvider.sendScheduleMessage(
       text,
@@ -281,6 +317,51 @@ class _AiChatScreenState extends State<AiChatScreen> {
                         style: textTheme.bodySmall,
                       ),
                     ],
+                  ),
+                ),
+              if (_showSharedNotice)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    0,
+                    AppSpacing.lg,
+                    AppSpacing.xs,
+                  ),
+                  child: GlassContainer(
+                    borderRadius: AppRadius.md,
+                    blur: 0,
+                    fillColor: colors.primarySoft,
+                    borderColor: colors.primary.withValues(alpha: 0.4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.share_rounded,
+                          size: 16,
+                          color: colors.primary,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            'Shared text loaded — tap Send to Auto-Plan',
+                            style: textTheme.labelMedium?.copyWith(
+                              color: colors.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Dismiss notice',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () =>
+                              setState(() => _showSharedNotice = false),
+                          icon: const Icon(Icons.close_rounded, size: 16),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               Padding(

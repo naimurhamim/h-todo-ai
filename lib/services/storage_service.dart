@@ -25,6 +25,7 @@ class StorageService {
   static const _deletedTaskIdsKey = 'htodo_deleted_task_ids_v1';
   static const _lastNotifiedUpdateKey = 'htodo_last_notified_update_v1';
   static const _customTaskTypesKey = 'htodo_custom_task_types_v1';
+  static const _trashKey = 'htodo_trash_v1';
   static const int _maxDeletedTombstones = 1000;
 
   SharedPreferences? _prefs;
@@ -280,5 +281,27 @@ class StorageService {
     final encoded = jsonEncode(types.map((c) => c.toJson()).toList());
     await prefs.setString(_customTaskTypesKey, encoded);
     await prefs.setString(_lastUpdatedAtKey, DateTime.now().toIso8601String());
+  }
+
+  Future<List<TrashedTask>> loadTrashedTasks() async {
+    final prefs = await _instance();
+    final raw = prefs.getString(_trashKey);
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      return decoded
+          .whereType<Map>()
+          .map((m) => TrashedTask.fromJson(Map<String, dynamic>.from(m)))
+          .where((item) => item.task.id.trim().isNotEmpty)
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> saveTrashedTasks(List<TrashedTask> items) async {
+    final prefs = await _instance();
+    final encoded = jsonEncode(items.map((e) => e.toJson()).toList());
+    await prefs.setString(_trashKey, encoded);
   }
 }

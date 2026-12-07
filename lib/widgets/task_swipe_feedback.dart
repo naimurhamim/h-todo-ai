@@ -48,11 +48,25 @@ abstract final class TaskSwipeFeedback {
   ) async {
     final prev = await provider.moveTaskToToday(task.id);
     if (prev == null || !context.mounted) return;
-    _showTopUndoPopup(
+    showUndoPopup(
       context,
       icon: Icons.today_rounded,
       message: '"${task.title}" moved to Today',
       onUndo: () => provider.restoreTaskSnapshot(prev),
+    );
+  }
+
+  static void showUndoPopup(
+    BuildContext context, {
+    required IconData icon,
+    required String message,
+    required Future<void> Function() onUndo,
+  }) {
+    _showTopUndoPopup(
+      context,
+      icon: icon,
+      message: message,
+      onUndo: onUndo,
     );
   }
 

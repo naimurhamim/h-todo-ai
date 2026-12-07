@@ -239,6 +239,7 @@ internal object WidgetTaskStore {
                     val obj = arr.optJSONObject(i) ?: continue
                     val id = obj.optString("id", "").trim()
                     if (id.isEmpty()) continue
+                    if (!obj.optBoolean("hasDueDate", true)) continue
                     val dueRaw = obj.optString("dueDate", "")
                     val dueKey = if (dueRaw.length >= 10) dueRaw.substring(0, 10) else ""
                     if (dueKey.isEmpty()) continue

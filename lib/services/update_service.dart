@@ -50,19 +50,10 @@ class UpdateService {
         (data['body'] ?? 'New improvements and fixes included.').toString();
     final releasePageUrl = (data['html_url'] ?? releasesUrl).toString();
 
-    var downloadUrl = releasePageUrl;
     final assets = data['assets'];
-    if (assets is List) {
-      for (final asset in assets) {
-        if (asset is Map<String, dynamic>) {
-          final url = asset['browser_download_url']?.toString() ?? '';
-          if (url.toLowerCase().endsWith('.apk')) {
-            downloadUrl = url;
-            break;
-          }
-        }
-      }
-    }
+    final downloadUrl = assets is List
+        ? selectPreferredApkUrl(assets, fallbackUrl: releasePageUrl)
+        : releasePageUrl;
 
     return AppUpdateInfo(
       currentVersion: currentVersion,
@@ -71,6 +62,33 @@ class UpdateService {
       downloadUrl: downloadUrl,
       releasePageUrl: releasePageUrl,
     );
+  }
+
+  /// Selects the safest default APK URL across multi-ABI release assets.
+  static String selectPreferredApkUrl(
+    List<dynamic> assets, {
+    required String fallbackUrl,
+  }) {
+    String? universalUrl;
+    String? arm64Url;
+    String? firstApkUrl;
+
+    for (final asset in assets) {
+      if (asset is! Map) continue;
+      final url = asset['browser_download_url']?.toString() ?? '';
+      final name = asset['name']?.toString() ?? '';
+      final combined = '$name $url'.toLowerCase();
+      if (!url.toLowerCase().endsWith('.apk')) continue;
+
+      firstApkUrl ??= url;
+      if (combined.contains('universal')) {
+        universalUrl ??= url;
+      } else if (combined.contains('arm64-v8a') || combined.contains('arm64')) {
+        arm64Url ??= url;
+      }
+    }
+
+    return universalUrl ?? arm64Url ?? firstApkUrl ?? fallbackUrl;
   }
 
   /// Silently checks GitHub Releases on launch and returns info only if a newer version exists.

@@ -65,7 +65,7 @@ abstract final class NotificationScheduleCalculator {
     ReminderSettings settings, {
     DateTime? now,
   }) {
-    if (!settings.enabled || task.isCompleted) {
+    if (!settings.enabled || task.isCompleted || !task.hasDueDate) {
       return const [];
     }
 
@@ -205,6 +205,7 @@ class NotificationService {
       'One-time alerts when a newer H-TODO AI version is available';
   static const int _updateNotificationId = 999001;
   static const String updatePayload = 'app_update';
+  static const int _focusCompleteNotificationId = 999996;
   static const int _previewNotificationId = 999997;
   static const int _testScheduledId = 999998;
   static const int _testInstantId = 999999;
@@ -894,5 +895,27 @@ class NotificationService {
     try {
       await _plugin.cancel(_updateNotificationId);
     } catch (_) {}
+  }
+
+  /// Alerts the user when an in-app Pomodoro focus or break session finishes.
+  Future<void> showFocusCompleteNotification({
+    required String title,
+    required String body,
+    String? soundId,
+  }) async {
+    final resolvedSound =
+        ReminderSettings.normalizeSoundId(soundId ?? _activeSoundId);
+    await init();
+    if (!_supportsPlatformScheduling || !_platformReady) return;
+    try {
+      await _plugin.show(
+        _focusCompleteNotificationId,
+        title,
+        body,
+        _notificationDetails(soundId: resolvedSound, includeActions: false),
+      );
+    } catch (e) {
+      debugPrint('showFocusCompleteNotification warning: $e');
+    }
   }
 }

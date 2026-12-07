@@ -31,6 +31,8 @@ class _HomeShellState extends State<HomeShell> {
   final Set<int> _visitedTabs = {0};
   int _openUpdateSignal = 0;
   int _openCloudSignal = 0;
+  String? _pendingSharedText;
+  int _sharedTextSignal = 0;
 
   CloudSyncProvider? _cloudProvider;
   Timer? _cloudBannerTimer;
@@ -41,14 +43,34 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     widget.notifications.setOnNotificationTap(_handleNotificationTap);
     widget.notifications.setOnTasksMutated(_handleForegroundTasksMutated);
-    HomeWidgetService.listenForWidgetActions(_handleWidgetAction);
+    HomeWidgetService.listenForNativeEvents(
+      onWidgetAction: _handleWidgetAction,
+      onSharedText: _handleSharedText,
+    );
     unawaited(_consumeLaunchWidgetAction());
+    unawaited(_consumeLaunchSharedText());
   }
 
   Future<void> _consumeLaunchWidgetAction() async {
     final action = await HomeWidgetService.consumeInitialAction();
     if (!mounted || action == null) return;
     _handleWidgetAction(action);
+  }
+
+  Future<void> _consumeLaunchSharedText() async {
+    final shared = await HomeWidgetService.consumeInitialSharedText();
+    if (!mounted || shared == null) return;
+    _handleSharedText(shared);
+  }
+
+  void _handleSharedText(String sharedText) {
+    if (!mounted || sharedText.trim().isEmpty) return;
+    setState(() {
+      _visitedTabs.add(2);
+      _selectedIndex = 2;
+      _pendingSharedText = sharedText.trim();
+      _sharedTextSignal++;
+    });
   }
 
   void _handleForegroundTasksMutated() {
@@ -176,6 +198,8 @@ class _HomeShellState extends State<HomeShell> {
         page = AiChatScreen(
           key: const ValueKey(2),
           onGoToSettings: () => _selectTab(3),
+          initialSharedText: _pendingSharedText,
+          sharedTextSignal: _sharedTextSignal,
         );
       default:
         page = SettingsScreen(

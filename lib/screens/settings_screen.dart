@@ -15,6 +15,7 @@ import '../theme/app_tokens.dart';
 import '../widgets/cloud_backup_card.dart';
 import '../widgets/glass_surface.dart';
 import '../widgets/pin_setup_sheet.dart';
+import '../widgets/trash_sheet.dart';
 import 'api_keys_screen.dart';
 
 /// "Profile" screen matching the right glassmorphism reference layout with drop-down controls.
@@ -142,7 +143,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final aiSettings = context.watch<AiSettingsProvider>();
-    final taskProvider = context.read<TaskProvider>();
+    final taskProvider = context.watch<TaskProvider>();
     final cloud = context.watch<CloudSyncProvider>();
     final security = context.watch<SecurityProvider>();
     final updateProvider = context.watch<UpdateProvider>();
@@ -389,6 +390,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         child: CloudBackupCard(),
                       ),
+                    ),
+                    const Divider(height: 1),
+                    _ProfileNavRow(
+                      icon: Icons.delete_outline_rounded,
+                      title: 'Recently Deleted',
+                      subtitle: taskProvider.trashCount == 0
+                          ? 'No deleted tasks • 30-day recovery'
+                          : '${taskProvider.trashCount} item${taskProvider.trashCount == 1 ? '' : 's'} • Tap to restore or empty',
+                      onTap: () => TrashSheet.show(context),
                     ),
                   ],
                 ),

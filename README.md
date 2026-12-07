@@ -64,12 +64,12 @@
 
 ## Key Features
 
-- **Natural-Language AI Planning** — Turn plain notes or class notices in English, Bengali, or Banglish into structured tasks, subtasks, and deadlines.
-- **Bring Your Own Free API Key (BYOK)** — Works with Groq, Google Gemini, OpenRouter, xAI Grok, and custom OpenAI-compatible endpoints with automatic provider failover. Includes a built-in step-by-step setup guide in English and Bengali.
-- **Offline-First & Ad-Free** — Core planning, search, filters, and recurring tasks work completely offline with no account, no ads, and no tracking.
-- **Interactive Android Home Widgets** — Check off daily tasks and track your next upcoming deadline directly from your home screen with `Today & Tasks` and `Next Up Focus` widgets.
-- **Exact Reminders & Quick Actions** — Reliable offline notifications with 5 built-in alert sounds and `Mark Done` / `Snooze 1h` buttons right from the notification shade.
-- **Fast Daily Workflow** — Swipe to complete or mark incomplete with floating Undo, filter active categories, and track your 7-day focus streak.
+- **Inbox, Quick Add & Month Calendar** — Capture undated ideas in `Inbox`, add scheduled tasks in one line with `Quick Add`, and switch seamlessly between week strips, expandable month calendar grids, and full timelines.
+- **Natural-Language AI & Manual Repeat** — Turn plain notes or class notices in English, Bengali, or Banglish into structured tasks, or set `Daily`, `Weekdays`, `Weekly`, and `Monthly` repeat schedules directly in the editor.
+- **Share-to-App & Clickable Notes** — Share text directly from WhatsApp, Telegram, or browsers into `AI Auto-Plan`, open links right from task notes, and export schedules as `.ics` calendar events.
+- **Bring Your Own Free API Key (BYOK)** — Works with Groq, Google Gemini, OpenRouter, xAI Grok, and custom OpenAI-compatible endpoints with automatic provider failover and a built-in setup guide in English and Bengali.
+- **Offline-First & Built-In Focus Timer** — Plan, search, sort, pin priority tasks, multi-select for bulk actions, recover deleted tasks from 30-day `Recently Deleted`, and run Pomodoro focus/break sessions offline.
+- **Interactive Android Home Widgets & Exact Alarms** — Check off daily tasks and track deadlines from `Today & Tasks` and `Next Up Focus` home widgets, backed by 5 alert tones and `Mark Done` / `Snooze 1h` notification actions.
 - **Privacy & Optional Backup** — Lock the app with PIN or biometrics, export/import local JSON backups, or enable optional private Google Drive sync.
 - **Light & Dark Glass UI** — Clean Liquid Glass design tailored for everyday readability on Android.
 
@@ -77,7 +77,7 @@
 
 ## Installation
 
-1. Download the latest APK from [GitHub Releases](https://github.com/naimurhamim/h-todo-ai/releases/latest) and install it on your Android device.
+1. Download the matching APK for your device (or the **Universal** build if unsure) from [GitHub Releases](https://github.com/naimurhamim/h-todo-ai/releases/latest) and install it on your Android device.
 2. Start planning immediately offline — no login required.
 3. *(Optional)* Open **Profile -> AI API Keys** and follow the in-app **API Key Guidebook** to connect a free AI key in a couple of minutes.
 
@@ -86,9 +86,9 @@
 ## Tech Stack
 
 - **Framework:** Flutter (Dart)
-- **Platform:** Android (Native Home Screen Widgets & Exact Alarms)
+- **Platform:** Android (Native Home Widgets, Share Sheet Intent & Exact Alarms)
 - **AI Providers:** BYOK REST clients (Groq, Gemini, OpenRouter, xAI Grok)
-- **Storage & Sync:** Offline local storage, portable JSON backup, optional Google Drive sync
+- **Storage & Export:** Offline local storage, 30-day Trash recovery, `.ics` calendar export, portable JSON backup, optional Google Drive sync
 
 ---
 

@@ -10,6 +10,7 @@ import '../providers/task_provider.dart';
 import '../providers/update_provider.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/circular_progress_ring.dart';
+import '../widgets/focus_timer_sheet.dart';
 import '../widgets/glass_surface.dart';
 import '../widgets/notifications_sheet.dart';
 import '../widgets/task_card.dart';
@@ -118,10 +119,13 @@ class _OverviewScreenState extends State<OverviewScreen> {
         filterChips.any((c) => c.key == _filterKey) ? _filterKey : 'all';
 
     final dayTasks = taskProvider.tasks
-        .where((t) => _normalize(t.dueDate) == _selectedDay)
+        .where((t) => t.hasDueDate && _normalize(t.dueDate) == _selectedDay)
         .toList()
       ..sort((a, b) {
         if (a.isCompleted != b.isCompleted) return a.isCompleted ? 1 : -1;
+        if (!a.isCompleted && a.isPinned != b.isPinned) {
+          return a.isPinned ? -1 : 1;
+        }
         return a.priority.index.compareTo(b.priority.index);
       });
 
@@ -173,7 +177,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
     }
 
     final pendingSorted = taskProvider.tasks
-        .where((t) => !t.isCompleted)
+        .where((t) => t.hasDueDate && !t.isCompleted)
         .toList()
       ..sort(sortByDueAndPriority);
     final activeUpcoming = pendingSorted
@@ -609,6 +613,12 @@ class _OverviewScreenState extends State<OverviewScreen> {
                         taskProvider.toggleSubtaskComplete(
                       filteredDayTasks[i].id,
                       subId,
+                    ),
+                    onTogglePin: () =>
+                        taskProvider.toggleTaskPin(filteredDayTasks[i].id),
+                    onStartFocus: () => FocusTimerSheet.show(
+                      context,
+                      task: filteredDayTasks[i],
                     ),
                     onDelete: () =>
                         taskProvider.deleteTask(filteredDayTasks[i].id),

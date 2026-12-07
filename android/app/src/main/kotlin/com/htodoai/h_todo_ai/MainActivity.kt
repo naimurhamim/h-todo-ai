@@ -16,11 +16,13 @@ class MainActivity : FlutterFragmentActivity() {
 
     private var nativeChannel: MethodChannel? = null
     private var pendingWidgetAction: String? = null
+    private var pendingSharedText: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableHighRefreshRate()
         captureWidgetAction(intent)
+        captureSharedText(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -33,6 +35,15 @@ class MainActivity : FlutterFragmentActivity() {
                 channel.invokeMethod("onWidgetAction", action)
             } else {
                 pendingWidgetAction = action
+            }
+        }
+        val shared = extractSharedText(intent)
+        if (!shared.isNullOrEmpty()) {
+            val channel = nativeChannel
+            if (channel != null) {
+                channel.invokeMethod("onSharedText", shared)
+            } else {
+                pendingSharedText = shared
             }
         }
     }
@@ -51,6 +62,11 @@ class MainActivity : FlutterFragmentActivity() {
                         pendingWidgetAction = null
                         result.success(action)
                     }
+                    "consumePendingSharedText" -> {
+                        val shared = pendingSharedText
+                        pendingSharedText = null
+                        result.success(shared)
+                    }
                     "openNotificationChannelSettings" -> {
                         val channelId = call.argument<String>("channelId")
                         openNotificationSettings(channelId)
@@ -66,6 +82,27 @@ class MainActivity : FlutterFragmentActivity() {
         val action = intent?.getStringExtra(EXTRA_WIDGET_ACTION)?.trim()
         if (!action.isNullOrEmpty()) {
             pendingWidgetAction = action
+        }
+    }
+
+    private fun captureSharedText(intent: Intent?) {
+        val shared = extractSharedText(intent)
+        if (!shared.isNullOrEmpty()) {
+            pendingSharedText = shared
+        }
+    }
+
+    private fun extractSharedText(intent: Intent?): String? {
+        if (intent == null || intent.action != Intent.ACTION_SEND) return null
+        val mime = intent.type?.lowercase() ?: ""
+        if (!mime.startsWith("text/")) return null
+        val body = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim() ?: return null
+        if (body.isEmpty()) return null
+        val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.trim()
+        return if (!subject.isNullOrEmpty() && !body.contains(subject)) {
+            "$subject\n$body"
+        } else {
+            body
         }
     }
 

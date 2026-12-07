@@ -93,6 +93,7 @@ class TaskProvider extends ChangeNotifier {
 
   List<TaskItem> _tasks = [];
   List<CustomTaskType> _customTaskTypes = [];
+  List<TrashedTask> _trashedTasks = [];
   bool _loaded = false;
   VoidCallback? _onDataChanged;
 
@@ -103,6 +104,10 @@ class TaskProvider extends ChangeNotifier {
   List<TaskItem> get tasks => List.unmodifiable(_tasks);
   List<CustomTaskType> get customTaskTypes =>
       List.unmodifiable(_customTaskTypes);
+  List<TrashedTask> get trashedTasks => List.unmodifiable(_trashedTasks);
+  int get trashCount => _trashedTasks.length;
+  int get inboxCount =>
+      _tasks.where((t) => !t.hasDueDate && !t.isCompleted).length;
   bool get isLoaded => _loaded;
 
   int get pendingCount => _tasks.where((t) => !t.isCompleted).length;
@@ -151,6 +156,7 @@ class TaskProvider extends ChangeNotifier {
     return _tasks
         .where(
           (t) =>
+              t.hasDueDate &&
               !t.isCompleted &&
               DateTime(t.dueDate.year, t.dueDate.month, t.dueDate.day) == today,
         )
@@ -167,6 +173,12 @@ class TaskProvider extends ChangeNotifier {
   Future<void> load() async {
     _tasks = await _storage.loadTasks();
     _customTaskTypes = await _storage.loadCustomTaskTypes();
+    final loadedTrash = await _storage.loadTrashedTasks();
+    final now = DateTime.now();
+    _trashedTasks = loadedTrash.where((item) => !item.isExpired(now)).toList();
+    if (_trashedTasks.length != loadedTrash.length) {
+      await _storage.saveTrashedTasks(_trashedTasks);
+    }
     _loaded = true;
     final settings = await _storage.loadReminderSettings();
     await _notifications.rescheduleAll(_tasks, settings);
@@ -205,6 +217,7 @@ class TaskProvider extends ChangeNotifier {
           ta.courseOrCategory != tb.courseOrCategory ||
           ta.type != tb.type ||
           ta.priority != tb.priority ||
+          ta.hasDueDate != tb.hasDueDate ||
           ta.dateKey != tb.dateKey ||
           ta.dueHour != tb.dueHour ||
           ta.dueMinute != tb.dueMinute ||
@@ -213,6 +226,7 @@ class TaskProvider extends ChangeNotifier {
           ta.completedAt?.toIso8601String() !=
               tb.completedAt?.toIso8601String() ||
           ta.markedIncomplete != tb.markedIncomplete ||
+          ta.isPinned != tb.isPinned ||
           ta.subtasks.length != tb.subtasks.length) {
         return false;
       }
@@ -706,6 +720,14 @@ class TaskProvider extends ChangeNotifier {
     if (restored.isEmpty) return;
     final existingIds = _tasks.map((t) => t.id).toSet();
     final toAdd = restored.where((t) => !existingIds.contains(t.id)).toList();
+    final restoredIds = restored.map((t) => t.id).toSet();
+    final beforeTrash = _trashedTasks.length;
+    _trashedTasks = _trashedTasks
+        .where((item) => !restoredIds.contains(item.task.id))
+        .toList();
+    if (_trashedTasks.length != beforeTrash) {
+      await _storage.saveTrashedTasks(_trashedTasks);
+    }
     if (toAdd.isEmpty) return;
 
     _tasks = [..._tasks, ...toAdd];
@@ -854,7 +876,8 @@ class TaskProvider extends ChangeNotifier {
       .trim();
 
   static bool _isSameScheduledTask(TaskItem existing, TaskItem incoming) {
-    if (existing.dateKey != incoming.dateKey) return false;
+    if (existing.hasDueDate != incoming.hasDueDate) return false;
+    if (existing.hasDueDate && existing.dateKey != incoming.dateKey) return false;
 
     if (existing.hasDueTime &&
         incoming.hasDueTime &&
@@ -944,11 +967,223 @@ class TaskProvider extends ChangeNotifier {
   }
 
   Future<void> deleteTask(String id) async {
-    final target = findById(id);
-    if (target == null) return;
-    _tasks.removeWhere((t) => t.id == id);
+    await deleteTasks([id]);
+  }
+
+  /// Soft-deletes every task matching [ids] into Recently Deleted Trash and returns snapshots for Undo.
+  Future<List<TaskItem>> deleteTasks(Iterable<String> ids) async {
+    final targetIds = ids.map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
+    if (targetIds.isEmpty) return const [];
+
+    final removed = <TaskItem>[];
+    final kept = <TaskItem>[];
+    for (final t in _tasks) {
+      if (targetIds.contains(t.id)) {
+        removed.add(t);
+      } else {
+        kept.add(t);
+      }
+    }
+    if (removed.isEmpty) return const [];
+
+    final now = DateTime.now();
+    final removedIds = removed.map((t) => t.id).toSet();
+    _tasks = kept;
+    _trashedTasks = [
+      for (final t in removed) TrashedTask(task: t, deletedAt: now),
+      ..._trashedTasks.where((e) => !removedIds.contains(e.task.id)),
+    ];
+
     await _storage.saveTasks(_tasks);
-    await _storage.recordDeletedTaskIds([id]);
+    await _storage.saveTrashedTasks(_trashedTasks);
+    await _storage.recordDeletedTaskIds(removedIds);
+    await _notifications.rescheduleAll(
+      _tasks,
+      _readReminderSettings(),
+      force: true,
+    );
+    notifyListeners();
+    _onDataChanged?.call();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
+    return removed;
+  }
+
+  /// Restores one task from Recently Deleted Trash back into active tasks.
+  Future<bool> restoreFromTrash(String id) async {
+    final idx = _trashedTasks.indexWhere((e) => e.task.id == id);
+    if (idx == -1) return false;
+    final entry = _trashedTasks[idx];
+    _trashedTasks = [
+      for (var i = 0; i < _trashedTasks.length; i++)
+        if (i != idx) _trashedTasks[i],
+    ];
+    if (_tasks.every((t) => t.id != entry.task.id)) {
+      _tasks = [..._tasks, entry.task];
+      await _storage.saveTasks(_tasks);
+    }
+    await _storage.saveTrashedTasks(_trashedTasks);
+    await _storage.removeDeletedTaskIds([entry.task.id]);
+    await _notifications.rescheduleAll(
+      _tasks,
+      _readReminderSettings(),
+      force: true,
+    );
+    notifyListeners();
+    _onDataChanged?.call();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
+    return true;
+  }
+
+  /// Restores every item currently inside Recently Deleted Trash.
+  Future<void> restoreAllFromTrash() async {
+    if (_trashedTasks.isEmpty) return;
+    final existingIds = _tasks.map((t) => t.id).toSet();
+    final restored = <TaskItem>[];
+    for (final entry in _trashedTasks) {
+      if (!existingIds.contains(entry.task.id)) {
+        restored.add(entry.task);
+        existingIds.add(entry.task.id);
+      }
+    }
+    _trashedTasks = [];
+    await _storage.saveTrashedTasks(_trashedTasks);
+    if (restored.isNotEmpty) {
+      _tasks = [..._tasks, ...restored];
+      await _storage.saveTasks(_tasks);
+      await _storage.removeDeletedTaskIds(restored.map((t) => t.id));
+    }
+    await _notifications.rescheduleAll(
+      _tasks,
+      _readReminderSettings(),
+      force: true,
+    );
+    notifyListeners();
+    _onDataChanged?.call();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
+  }
+
+  Future<void> permanentlyDeleteFromTrash(String id) async {
+    final before = _trashedTasks.length;
+    _trashedTasks = _trashedTasks.where((e) => e.task.id != id).toList();
+    if (_trashedTasks.length == before) return;
+    await _storage.saveTrashedTasks(_trashedTasks);
+    notifyListeners();
+  }
+
+  Future<void> emptyTrash() async {
+    if (_trashedTasks.isEmpty) return;
+    _trashedTasks = [];
+    await _storage.saveTrashedTasks(_trashedTasks);
+    notifyListeners();
+  }
+
+  /// Toggles pinned status so key tasks remain anchored at the top of lists.
+  Future<void> toggleTaskPin(String id) async {
+    final index = _tasks.indexWhere((t) => t.id == id);
+    if (index == -1) return;
+    final current = _tasks[index];
+    _tasks[index] = current.copyWith(isPinned: !current.isPinned);
+    await _storage.saveTasks(_tasks);
+    notifyListeners();
+    _onDataChanged?.call();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
+  }
+
+  /// Bulk sets completion across [ids] and returns previous snapshots for Undo.
+  Future<List<TaskItem>> setTasksCompleted(
+    Iterable<String> ids, {
+    required bool completed,
+  }) async {
+    final targetIds = ids.map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
+    if (targetIds.isEmpty) return const [];
+    final previous = <TaskItem>[];
+    final now = DateTime.now();
+    for (var i = 0; i < _tasks.length; i++) {
+      final current = _tasks[i];
+      if (!targetIds.contains(current.id)) continue;
+      if (current.isCompleted == completed &&
+          (!completed || !current.markedIncomplete)) {
+        continue;
+      }
+      previous.add(current);
+      _tasks[i] = current.copyWith(
+        isCompleted: completed,
+        completedAt: completed ? (current.completedAt ?? now) : null,
+        clearCompletedAt: !completed,
+        markedIncomplete: false,
+      );
+    }
+    if (previous.isEmpty) return const [];
+    await _storage.saveTasks(_tasks);
+    await _notifications.rescheduleAll(
+      _tasks,
+      _readReminderSettings(),
+      force: true,
+    );
+    notifyListeners();
+    _onDataChanged?.call();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
+    return previous;
+  }
+
+  /// Bulk schedules or reschedules [ids] to normalized [date] (promoting Inbox tasks too).
+  Future<List<TaskItem>> moveTasksToDate(
+    Iterable<String> ids,
+    DateTime date,
+  ) async {
+    final targetIds = ids.map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
+    if (targetIds.isEmpty) return const [];
+    final normalized = DateTime(date.year, date.month, date.day);
+    final previous = <TaskItem>[];
+    for (var i = 0; i < _tasks.length; i++) {
+      final current = _tasks[i];
+      if (!targetIds.contains(current.id)) continue;
+      final dueDay = DateTime(
+        current.dueDate.year,
+        current.dueDate.month,
+        current.dueDate.day,
+      );
+      final needsUpdate = !current.hasDueDate ||
+          dueDay != normalized ||
+          current.isCompleted ||
+          current.markedIncomplete;
+      if (!needsUpdate) continue;
+      previous.add(current);
+      _tasks[i] = current.copyWith(
+        dueDate: normalized,
+        hasDueDate: true,
+        isCompleted: false,
+        clearCompletedAt: true,
+        markedIncomplete: false,
+      );
+    }
+    if (previous.isEmpty) return const [];
+    await _storage.saveTasks(_tasks);
+    await _notifications.rescheduleAll(
+      _tasks,
+      _readReminderSettings(),
+      force: true,
+    );
+    notifyListeners();
+    _onDataChanged?.call();
+    unawaited(HomeWidgetService.refreshWidgets(_tasks));
+    return previous;
+  }
+
+  /// Restores a list of prior snapshots atomically (used for bulk Undo).
+  Future<void> restoreTaskSnapshots(List<TaskItem> previousList) async {
+    if (previousList.isEmpty) return;
+    final byId = {for (final item in previousList) item.id: item};
+    var changed = false;
+    for (var i = 0; i < _tasks.length; i++) {
+      final prev = byId[_tasks[i].id];
+      if (prev != null) {
+        _tasks[i] = prev;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    await _storage.saveTasks(_tasks);
     await _notifications.rescheduleAll(
       _tasks,
       _readReminderSettings(),
@@ -1040,13 +1275,15 @@ class TaskProvider extends ChangeNotifier {
       current.dueDate.month,
       current.dueDate.day,
     );
-    final needsUpdate = dueDay != today ||
+    final needsUpdate = !current.hasDueDate ||
+        dueDay != today ||
         current.isCompleted ||
         current.markedIncomplete;
     if (!needsUpdate) return null;
 
     _tasks[index] = current.copyWith(
       dueDate: today,
+      hasDueDate: true,
       isCompleted: false,
       clearCompletedAt: true,
       markedIncomplete: false,

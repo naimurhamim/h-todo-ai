@@ -15,7 +15,7 @@
       heroEyebrow: 'Android App • Free & Open Source',
       heroTitle: 'Turn Raw Notices & Natural Speech into an Exact Daily Plan',
       heroSubtitle:
-        'Frosted Light & Dark glass Android planner with swipe Complete/Incomplete & Move-to-Today, live search, 5 reminder alert tones, controllable home-screen widgets, multilingual AI Auto-Plan, and quiet Google Drive sync.',
+        'Frosted Light & Dark glass Android planner with Inbox & Quick Add, expandable Month Calendar, manual Repeat, Pomodoro Focus Timer, Share-to-App, swipe Undo, 5 alert tones, home widgets, multilingual AI Auto-Plan, and Google Drive sync.',
       heroPrimaryCta: 'Download Latest APK',
       heroSecondaryCta: 'Explore Live Interface',
       heroStarCta: 'Star on GitHub',
@@ -66,9 +66,9 @@
       why5Title: 'Step-by-Step Guidebook & Auto-Failover',
       why5Body:
         'Built-in EN/বাংলা walkthrough to grab free Groq, Gemini, or OpenRouter keys with backup key failover if a rate limit hits.',
-      why6Title: 'Search, PIN Lock & Dynamic Overview',
+      why6Title: 'Inbox, Calendar Grid, Focus Timer & Security',
       why6Body:
-        'Live task search, dynamic category chips, 7-day focus streak, 4-digit PIN + fingerprint lock, and lean 57 MB R8 Android builds.',
+        'Quick Add, No-Date Inbox, Month Calendar view, Pin/Sort/Bulk Select, 30-day Trash, Pomodoro Focus Timer, Share-to-App, clickable note links, .ics export, and PIN + fingerprint lock.',
       downloadTitle: 'Download H-TODO AI for Android',
       downloadDesc:
         'Install the latest verified release APK directly from GitHub Releases. Includes in-app update checking so future upgrades notify you inside Profile.',
@@ -98,7 +98,7 @@
       heroEyebrow: 'অ্যান্ড্রয়েড অ্যাপ • সম্পূর্ণ ফ্রি ও ওপেন সোর্স',
       heroTitle: 'যেকোনো নোটিশ বা সাধারণ কথায় তৈরি করুন নিখুঁত দৈনিক প্ল্যান',
       heroSubtitle:
-        'আধুনিক লাইট ও ডার্ক গ্লাস ডিজাইনে তৈরি H-TODO AI-তে আছে সোয়াইপ Complete/Incomplete ও Move-to-Today, লাইভ সার্চ, ৫টি অ্যালার্ট সাউন্ড, কন্ট্রোলেবল হোম স্ক্রিন উইজেট, বহুভাষিক AI অটো-প্ল্যান এবং Google Drive ব্যাকআপ।',
+        'আধুনিক লাইট ও ডার্ক গ্লাস ডিজাইনে তৈরি H-TODO AI-তে আছে ইনবক্স ও কুইক অ্যাড, মাসিক ক্যালেন্ডার, ম্যানুয়াল রিপিট, পমোডোরো ফোকাস টাইমার, শেয়ার-টু-অ্যাপ, সোয়াইপ Undo, ৫টি অ্যালার্ট সাউন্ড, হোম উইজেট, বহুভাষিক AI এবং Google Drive ব্যাকআপ।',
       heroPrimaryCta: 'সর্বশেষ APK ডাউনলোড করুন',
       heroSecondaryCta: 'ইন্টারফেস ডেমো দেখুন',
       heroStarCta: 'GitHub-এ স্টার দিন',
@@ -149,9 +149,9 @@
       why5Title: 'বিস্তারিত বাংলা/EN গাইড ও অটো-ফেইলওভার',
       why5Body:
         'ফ্রি Groq, Gemini বা OpenRouter কী বের করার ধাপে ধাপে গাইডবুক এবং একাধিক ব্যাকআপ কী দিলে অটো-ফেইলওভার সাপোর্ট।',
-      why6Title: 'সার্চ, ডাইনামিক Overview ও PIN লক',
+      why6Title: 'ইনবক্স, মাসিক ক্যালেন্ডার, ফোকাস টাইমার ও প্রাইভেসি',
       why6Body:
-        'ইনস্ট্যান্ট সার্চ, ডাইনামিক ক্যাটাগরি চিপ ও ৭-দিনের স্ট্রিক, ৪-ডিজিট PIN + ফিঙ্গারপ্রিন্ট লক এবং হালকা R8 রিলিজ APK।',
+        'কুইক অ্যাড, নো-ডেট ইনবক্স, মাসিক ক্যালেন্ডার, পিন/সর্ট/মাল্টি-সিলেক্ট, ৩০-দিনের ট্র্যাশ, পমোডোরো টাইমার, শেয়ার-টু-অ্যাপ, .ics এক্সপোর্ট ও ফিঙ্গারপ্রিন্ট লক।',
       downloadTitle: 'অ্যান্ড্রয়েডের জন্য H-TODO AI ডাউনলোড করুন',
       downloadDesc:
         'GitHub Releases থেকে সরাসরি সর্বশেষ ভেরিফায়েড APK ডাউনলোড করুন। অ্যাপের Profile সেকশন থেকেই ভবিষ্যতের নতুন ভার্সন চেক ও আপডেট করা যায়।',
@@ -1525,9 +1525,16 @@
         if (tagEl) tagEl.textContent = data.tag_name;
       }
 
-      const apkAsset = Array.isArray(data.assets)
-        ? data.assets.find((a) => a.name && a.name.toLowerCase().endsWith('.apk'))
-        : null;
+      const apkAssets = Array.isArray(data.assets)
+        ? data.assets.filter(
+            (a) => a && a.name && a.name.toLowerCase().endsWith('.apk')
+          )
+        : [];
+      const apkAsset =
+        apkAssets.find((a) => a.name.toLowerCase().includes('universal')) ||
+        apkAssets.find((a) => a.name.toLowerCase().includes('arm64')) ||
+        apkAssets[0] ||
+        null;
 
       if (apkAsset && apkAsset.browser_download_url) {
         document.querySelectorAll('[data-apk-download]').forEach((a) => {

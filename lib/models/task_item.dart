@@ -249,6 +249,7 @@ class TaskItem {
     this.customTypeLabel,
     this.customTypeIconKey,
     this.priority = TaskPriority.medium,
+    this.hasDueDate = true,
     this.dueHour,
     this.dueMinute,
     this.notes = '',
@@ -256,6 +257,7 @@ class TaskItem {
     this.isCompleted = false,
     this.completedAt,
     this.markedIncomplete = false,
+    this.isPinned = false,
     this.seriesId,
   });
 
@@ -269,6 +271,7 @@ class TaskItem {
   final String? customTypeIconKey;
   final TaskPriority priority;
   final DateTime dueDate;
+  final bool hasDueDate;
   final int? dueHour;
   final int? dueMinute;
   final String notes;
@@ -276,6 +279,7 @@ class TaskItem {
   final bool isCompleted;
   final DateTime? completedAt;
   final bool markedIncomplete;
+  final bool isPinned;
   final DateTime createdAt;
   final String? seriesId;
 
@@ -291,6 +295,7 @@ class TaskItem {
   bool isInIncompleteSection([DateTime? now]) {
     if (isCompleted) return false;
     if (markedIncomplete) return true;
+    if (!hasDueDate) return false;
     final ref = now ?? DateTime.now();
     final today = DateTime(ref.year, ref.month, ref.day);
     final dueDay = DateTime(dueDate.year, dueDate.month, dueDate.day);
@@ -305,7 +310,7 @@ class TaskItem {
 
   /// Formatted 12-hour due time string (e.g. "11:59 PM"), or null when unset.
   String? get formattedDueTime {
-    if (!hasDueTime) return null;
+    if (!hasDueDate || !hasDueTime) return null;
     final h = dueHour!;
     final m = dueMinute!;
     final period = h >= 12 ? 'PM' : 'AM';
@@ -336,6 +341,7 @@ class TaskItem {
     bool clearCustomType = false,
     TaskPriority? priority,
     DateTime? dueDate,
+    bool? hasDueDate,
     int? dueHour,
     int? dueMinute,
     bool clearDueTime = false,
@@ -345,6 +351,7 @@ class TaskItem {
     DateTime? completedAt,
     bool clearCompletedAt = false,
     bool? markedIncomplete,
+    bool? isPinned,
     DateTime? createdAt,
     String? seriesId,
     bool clearSeriesId = false,
@@ -364,6 +371,7 @@ class TaskItem {
           : (customTypeIconKey ?? this.customTypeIconKey),
       priority: priority ?? this.priority,
       dueDate: dueDate ?? this.dueDate,
+      hasDueDate: hasDueDate ?? this.hasDueDate,
       dueHour: clearDueTime ? null : (dueHour ?? this.dueHour),
       dueMinute: clearDueTime ? null : (dueMinute ?? this.dueMinute),
       notes: notes ?? this.notes,
@@ -372,6 +380,7 @@ class TaskItem {
       completedAt:
           clearCompletedAt ? null : (completedAt ?? this.completedAt),
       markedIncomplete: markedIncomplete ?? this.markedIncomplete,
+      isPinned: isPinned ?? this.isPinned,
       createdAt: createdAt ?? this.createdAt,
       seriesId: clearSeriesId ? null : (seriesId ?? this.seriesId),
     );
@@ -391,6 +400,7 @@ class TaskItem {
           'customTypeIconKey': customTypeIconKey!.trim(),
         'priority': priority.name,
         'dueDate': dateKey,
+        if (!hasDueDate) 'hasDueDate': false,
         'dueHour': dueHour,
         'dueMinute': dueMinute,
         'notes': notes,
@@ -398,6 +408,7 @@ class TaskItem {
         'isCompleted': isCompleted,
         'completedAt': completedAt?.toIso8601String(),
         if (markedIncomplete) 'markedIncomplete': true,
+        if (isPinned) 'isPinned': true,
         'createdAt': createdAt.toIso8601String(),
         if (seriesId != null) 'seriesId': seriesId,
       };
@@ -427,6 +438,7 @@ class TaskItem {
           : rawCustomIconKey,
       priority: TaskPriority.fromString(json['priority']?.toString()),
       dueDate: DateTime(parsedDue.year, parsedDue.month, parsedDue.day),
+      hasDueDate: json['hasDueDate'] != false,
       dueHour: json['dueHour'] as int?,
       dueMinute: json['dueMinute'] as int?,
       notes: json['notes']?.toString() ?? '',
@@ -439,9 +451,48 @@ class TaskItem {
           ? DateTime.tryParse(json['completedAt'].toString())
           : null,
       markedIncomplete: json['markedIncomplete'] == true,
+      isPinned: json['isPinned'] == true,
       createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
           DateTime.now(),
       seriesId: (rawSeries == null || rawSeries.isEmpty) ? null : rawSeries,
+    );
+  }
+}
+
+/// Soft-deleted task stored in Recently Deleted Trash for up to 30 days.
+@immutable
+class TrashedTask {
+  static const int retentionDays = 30;
+
+  const TrashedTask({
+    required this.task,
+    required this.deletedAt,
+  });
+
+  final TaskItem task;
+  final DateTime deletedAt;
+
+  bool isExpired([DateTime? now]) =>
+      (now ?? DateTime.now()).difference(deletedAt).inDays >= retentionDays;
+
+  int daysRemaining([DateTime? now]) =>
+      (retentionDays - (now ?? DateTime.now()).difference(deletedAt).inDays)
+          .clamp(0, retentionDays);
+
+  Map<String, dynamic> toJson() => {
+        'task': task.toJson(),
+        'deletedAt': deletedAt.toIso8601String(),
+      };
+
+  factory TrashedTask.fromJson(Map<String, dynamic> json) {
+    final rawTask = json['task'];
+    final taskMap = rawTask is Map
+        ? Map<String, dynamic>.from(rawTask)
+        : const <String, dynamic>{};
+    return TrashedTask(
+      task: TaskItem.fromJson(taskMap),
+      deletedAt: DateTime.tryParse(json['deletedAt']?.toString() ?? '') ??
+          DateTime.now(),
     );
   }
 }

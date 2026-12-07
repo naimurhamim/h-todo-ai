@@ -6,8 +6,11 @@ import '../models/reminder_settings.dart';
 import '../models/task_item.dart';
 import '../providers/ai_settings_provider.dart';
 import '../providers/task_provider.dart';
+import '../services/ics_export_service.dart';
 import '../theme/app_tokens.dart';
+import 'focus_timer_sheet.dart';
 import 'glass_surface.dart';
+import 'linkified_text.dart';
 import 'task_editor_sheet.dart';
 import 'task_type_icons.dart';
 
@@ -74,25 +77,38 @@ class TaskDetailSheet extends StatelessWidget {
                       onTap: () => taskProvider.toggleTaskComplete(task.id),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: AppSpacing.xs),
+                  GlassCircleButton(
+                    icon: task.isPinned
+                        ? Icons.push_pin_rounded
+                        : Icons.push_pin_outlined,
+                    iconColor: task.isPinned ? colors.primary : null,
+                    size: 38,
+                    tooltip: task.isPinned ? 'Unpin task' : 'Pin task',
+                    onTap: () => taskProvider.toggleTaskPin(task.id),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
                   GlassCircleButton(
                     icon: Icons.edit_outlined,
+                    size: 38,
                     tooltip: 'Edit task',
                     onTap: () {
                       Navigator.of(context).pop();
                       TaskEditorSheet.show(context, existing: task);
                     },
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: AppSpacing.xs),
                   GlassCircleButton(
                     icon: Icons.delete_outline_rounded,
+                    size: 38,
                     tooltip: 'Delete task',
                     iconColor: colors.danger,
                     onTap: () => _confirmDelete(context, taskProvider, task),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: AppSpacing.xs),
                   GlassCircleButton(
                     icon: Icons.close_rounded,
+                    size: 38,
                     tooltip: 'Close',
                     onTap: () => Navigator.of(context).pop(),
                   ),
@@ -126,10 +142,14 @@ class TaskDetailSheet extends StatelessWidget {
                 runSpacing: AppSpacing.sm,
                 children: [
                   _DetailChip(
-                    icon: Icons.event_rounded,
-                    label: task.formattedDueTime != null
-                        ? '$dueDateLabel • ${task.formattedDueTime}'
-                        : dueDateLabel,
+                    icon: task.hasDueDate
+                        ? Icons.event_rounded
+                        : Icons.inbox_rounded,
+                    label: task.hasDueDate
+                        ? (task.formattedDueTime != null
+                            ? '$dueDateLabel • ${task.formattedDueTime}'
+                            : dueDateLabel)
+                        : 'Inbox • No due date',
                   ),
                   _DetailChip(
                     icon: taskIconForItem(task, taskProvider.customTaskTypes),
@@ -141,12 +161,55 @@ class TaskDetailSheet extends StatelessWidget {
                   ),
                 ],
               ),
+              const SizedBox(height: AppSpacing.md),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  GlassPillButton(
+                    icon: Icons.timer_outlined,
+                    iconColor: colors.primary,
+                    label: 'Focus Timer',
+                    onTap: () {
+                      FocusTimerSheet.show(context, task: task);
+                    },
+                  ),
+                  if (task.hasDueDate)
+                    GlassPillButton(
+                      icon: Icons.calendar_today_outlined,
+                      label: 'Add to Calendar',
+                      onTap: () async {
+                        try {
+                          await IcsExportService.shareTasksAsIcs([task]);
+                        } catch (_) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Could not export calendar event'),
+                              ),
+                            );
+                          }
+                        }
+                      },
+                    )
+                  else
+                    GlassPillButton(
+                      icon: Icons.today_rounded,
+                      label: 'Schedule Today',
+                      onTap: () => taskProvider.moveTaskToToday(task.id),
+                    ),
+                ],
+              ),
               const SizedBox(height: AppSpacing.xl),
               GlassContainer(
                 borderRadius: AppRadius.md,
                 blur: 0,
-                fillColor: done ? colors.surfaceSubtle : colors.primarySoft,
-                borderColor: done ? colors.border : colors.primary.withValues(alpha: 0.35),
+                fillColor: (done || !task.hasDueDate)
+                    ? colors.surfaceSubtle
+                    : colors.primarySoft,
+                borderColor: (done || !task.hasDueDate)
+                    ? colors.border
+                    : colors.primary.withValues(alpha: 0.35),
                 padding: const EdgeInsets.all(AppSpacing.md),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -154,26 +217,30 @@ class TaskDetailSheet extends StatelessWidget {
                     Row(
                       children: [
                         Icon(
-                          done
+                          done || !task.hasDueDate
                               ? Icons.notifications_off_outlined
                               : Icons.notifications_active_outlined,
                           size: AppIconSize.sm,
-                          color: done ? colors.textSecondary : colors.primary,
+                          color: (done || !task.hasDueDate)
+                              ? colors.textSecondary
+                              : colors.primary,
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         Text(
                           done
                               ? 'Task completed — reminders cleared'
-                              : (settings.enabled
-                                  ? 'Automatic Reminders'
-                                  : 'Reminders paused in Profile'),
+                              : (!task.hasDueDate
+                                  ? 'Inbox task — no date or reminder set'
+                                  : (settings.enabled
+                                      ? 'Automatic Reminders'
+                                      : 'Reminders paused in Profile')),
                           style: textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
                     ),
-                    if (!done) ...[
+                    if (!done && task.hasDueDate) ...[
                       const SizedBox(height: AppSpacing.sm),
                       if (task.hasDueTime) ...[
                         Text(
@@ -260,8 +327,8 @@ class TaskDetailSheet extends StatelessWidget {
                   blur: 0,
                   fillColor: colors.surfaceSubtle,
                   padding: const EdgeInsets.all(AppSpacing.md),
-                  child: SelectableText(
-                    task.notes,
+                  child: LinkifiedText(
+                    text: task.notes,
                     style: textTheme.bodyMedium?.copyWith(height: 1.5),
                   ),
                 ),
@@ -281,8 +348,10 @@ class TaskDetailSheet extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete task?'),
-        content: Text('Remove "${task.title}" and cancel its reminders?'),
+        title: const Text('Move to Trash?'),
+        content: Text(
+          'Move "${task.title}" to Recently Deleted? You can restore it for 30 days.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),

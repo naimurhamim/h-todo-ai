@@ -271,7 +271,7 @@ class CloudBackupPayload {
           .replaceAll(RegExp(r'[\s\-–—_:,./\\()\[\]]+'), ' ')
           .trim();
       final signature =
-          '$normTitle|${task.dateKey}|${task.dueHour ?? -1}:${task.dueMinute ?? -1}|$normCourse';
+          '$normTitle|${task.hasDueDate ? task.dateKey : 'inbox'}|${task.dueHour ?? -1}:${task.dueMinute ?? -1}|$normCourse';
       final prior = dedupedBySignature[signature];
       if (prior == null) {
         dedupedBySignature[signature] = task;

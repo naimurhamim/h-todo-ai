@@ -281,7 +281,9 @@ abstract final class LocalCommandParser {
       r"what's due today\??|show today'?s? tasks\??|আজ কী আছে\??|আজকের কাজ\??|আজকে কি আছে\??)$",
     ).hasMatch(lower)) {
       final matches = _sortChronological(
-        existingTasks.where((t) => !t.isCompleted && _dayOnly(t.dueDate) == today),
+        existingTasks.where(
+          (t) => t.hasDueDate && !t.isCompleted && _dayOnly(t.dueDate) == today,
+        ),
       );
       if (matches.isEmpty) {
         return AiAssistantResponse(
@@ -310,8 +312,12 @@ abstract final class LocalCommandParser {
       r"what's due tomorrow\??|show tomorrow'?s? tasks\??|কাল কী আছে\??|আগামীকাল কী আছে\??|কালকের কাজ\??)$",
     ).hasMatch(lower)) {
       final matches = _sortChronological(
-        existingTasks
-            .where((t) => !t.isCompleted && _dayOnly(t.dueDate) == tomorrow),
+        existingTasks.where(
+          (t) =>
+              t.hasDueDate &&
+              !t.isCompleted &&
+              _dayOnly(t.dueDate) == tomorrow,
+        ),
       );
       if (matches.isEmpty) {
         return AiAssistantResponse(
@@ -341,7 +347,7 @@ abstract final class LocalCommandParser {
     ).hasMatch(lower)) {
       final matches = _sortChronological(
         existingTasks.where((t) {
-          if (t.isCompleted) return false;
+          if (!t.hasDueDate || t.isCompleted) return false;
           final d = _dayOnly(t.dueDate);
           return !d.isBefore(today) && !d.isAfter(weekEnd);
         }),
@@ -375,8 +381,12 @@ abstract final class LocalCommandParser {
       r'^(what is my next deadline\??|next deadline\??|next task\??|next due\??|পরের কাজ কী\??)$',
     ).hasMatch(lower)) {
       final upcoming = _sortChronological(
-        existingTasks
-            .where((t) => !t.isCompleted && !_dayOnly(t.dueDate).isBefore(today)),
+        existingTasks.where(
+          (t) =>
+              t.hasDueDate &&
+              !t.isCompleted &&
+              !_dayOnly(t.dueDate).isBefore(today),
+        ),
       );
       if (upcoming.isEmpty) {
         return AiAssistantResponse(
@@ -410,8 +420,12 @@ abstract final class LocalCommandParser {
       r'^(show overdue tasks|overdue\??|overdue tasks\??|বাকি কাজ\??)$',
     ).hasMatch(lower)) {
       final overdue = _sortChronological(
-        existingTasks
-            .where((t) => !t.isCompleted && _dayOnly(t.dueDate).isBefore(today)),
+        existingTasks.where(
+          (t) =>
+              t.hasDueDate &&
+              !t.isCompleted &&
+              _dayOnly(t.dueDate).isBefore(today),
+        ),
       );
       if (overdue.isEmpty) {
         return AiAssistantResponse(
@@ -444,15 +458,27 @@ abstract final class LocalCommandParser {
       final done = existingTasks.where((t) => t.isCompleted).length;
       final pending = total - done;
       final todayCount = existingTasks
-          .where((t) => !t.isCompleted && _dayOnly(t.dueDate) == today)
+          .where(
+            (t) => t.hasDueDate && !t.isCompleted && _dayOnly(t.dueDate) == today,
+          )
           .length;
       final tmrCount = existingTasks
-          .where((t) => !t.isCompleted && _dayOnly(t.dueDate) == tomorrow)
+          .where(
+            (t) =>
+                t.hasDueDate && !t.isCompleted && _dayOnly(t.dueDate) == tomorrow,
+          )
           .length;
+      final inboxCount = existingTasks
+          .where((t) => !t.hasDueDate && !t.isCompleted)
+          .length;
+      final inboxSuffixEn =
+          inboxCount > 0 ? ', including $inboxCount in Inbox' : '';
+      final inboxSuffixBn =
+          inboxCount > 0 ? ' (ইনবক্সে $inboxCountটি)' : '';
       return AiAssistantResponse(
         reply: isBengali
-            ? 'মোট $totalটি টাস্ক: আজ বাকি $todayCountটি, আগামীকাল $tmrCountটি, মোট পেন্ডিং $pendingটি ও সম্পন্ন $doneটি।'
-            : 'Total $total tasks: $todayCount left today, $tmrCount tomorrow, $pending pending overall, and $done completed.',
+            ? 'মোট $totalটি টাস্ক: আজ বাকি $todayCountটি, আগামীকাল $tmrCountটি, মোট পেন্ডিং $pendingটি$inboxSuffixBn ও সম্পন্ন $doneটি।'
+            : 'Total $total tasks: $todayCount left today, $tmrCount tomorrow, $pending pending overall$inboxSuffixEn, and $done completed.',
         handledLocally: true,
         resolvedProviderName: localProviderLabel,
       );

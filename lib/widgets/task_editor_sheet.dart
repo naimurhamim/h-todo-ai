@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../models/ai_chat_action.dart';
 import '../models/custom_task_type.dart';
 import '../models/reminder_settings.dart';
 import '../models/task_item.dart';
@@ -14,22 +15,32 @@ import 'task_type_icons.dart';
 
 /// Frosted modal editor to create or update a task manually.
 class TaskEditorSheet extends StatefulWidget {
-  const TaskEditorSheet({super.key, this.existing, this.initialDate});
+  const TaskEditorSheet({
+    super.key,
+    this.existing,
+    this.initialDate,
+    this.initialInbox = false,
+  });
 
   final TaskItem? existing;
   final DateTime? initialDate;
+  final bool initialInbox;
 
   static Future<void> show(
     BuildContext context, {
     TaskItem? existing,
     DateTime? initialDate,
+    bool initialInbox = false,
   }) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) =>
-          TaskEditorSheet(existing: existing, initialDate: initialDate),
+      builder: (_) => TaskEditorSheet(
+        existing: existing,
+        initialDate: initialDate,
+        initialInbox: initialInbox,
+      ),
     );
   }
 
@@ -39,6 +50,13 @@ class TaskEditorSheet extends StatefulWidget {
 
 class _TaskEditorSheetState extends State<TaskEditorSheet> {
   static const _uuid = Uuid();
+  static const List<({String id, String label})> _repeatModes = [
+    (id: 'none', label: 'None'),
+    (id: 'daily', label: 'Daily'),
+    (id: 'weekdays', label: 'Weekdays'),
+    (id: 'weekly', label: 'Weekly'),
+    (id: 'monthly', label: 'Monthly'),
+  ];
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _titleCtrl;
@@ -52,7 +70,11 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
   String? _customTypeIconKey;
   late TaskPriority _priority;
   late DateTime _dueDate;
+  late bool _hasDueDate;
   TimeOfDay? _dueTime;
+  late bool _isPinned;
+  String _repeatMode = 'none';
+  int _repeatCount = 7;
   late List<SubTaskItem> _subtasks;
 
   @override
@@ -70,9 +92,11 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
     _priority = e?.priority ?? TaskPriority.medium;
     final base = widget.initialDate ?? DateTime.now();
     _dueDate = e?.dueDate ?? DateTime(base.year, base.month, base.day);
-    _dueTime = (e != null && e.hasDueTime)
+    _hasDueDate = e?.hasDueDate ?? !widget.initialInbox;
+    _dueTime = (e != null && e.hasDueTime && _hasDueDate)
         ? TimeOfDay(hour: e.dueHour!, minute: e.dueMinute!)
         : null;
+    _isPinned = e?.isPinned ?? false;
     _subtasks = List<SubTaskItem>.from(e?.subtasks ?? const []);
   }
 
@@ -149,6 +173,15 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                     ),
                     const Spacer(),
                     GlassCircleButton(
+                      icon: _isPinned
+                          ? Icons.push_pin_rounded
+                          : Icons.push_pin_outlined,
+                      iconColor: _isPinned ? context.appColors.primary : null,
+                      tooltip: _isPinned ? 'Unpin from top' : 'Pin to top',
+                      onTap: () => setState(() => _isPinned = !_isPinned),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    GlassCircleButton(
                       icon: Icons.close_rounded,
                       tooltip: 'Close',
                       onTap: () => Navigator.of(context).pop(),
@@ -224,53 +257,155 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                 const SizedBox(height: AppSpacing.sm),
                 Wrap(
                   spacing: AppSpacing.sm,
-                  children: TaskPriority.values.map((p) {
-                    return ChoiceChip(
-                      label: Text(p.label),
-                      selected: _priority == p,
-                      onSelected: (_) => setState(() => _priority = p),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Row(
+                  runSpacing: AppSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _pickDate,
-                        icon: const Icon(Icons.calendar_today_rounded, size: 18),
-                        label: Text(DateFormat('d MMM yyyy').format(_dueDate)),
+                    for (final p in TaskPriority.values)
+                      ChoiceChip(
+                        label: Text(p.label),
+                        selected: _priority == p,
+                        onSelected: (_) => setState(() => _priority = p),
                       ),
+                    FilterChip(
+                      avatar: Icon(
+                        _isPinned
+                            ? Icons.push_pin_rounded
+                            : Icons.push_pin_outlined,
+                        size: 16,
+                      ),
+                      label: const Text('Pin to top'),
+                      selected: _isPinned,
+                      showCheckmark: false,
+                      onSelected: (v) => setState(() => _isPinned = v),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _pickTime,
-                        icon: const Icon(Icons.schedule_rounded, size: 18),
-                        label: Text(
-                          _dueTime == null
-                              ? 'Custom reminder time'
-                              : _dueTime!.format(context),
-                        ),
-                      ),
-                    ),
-                    if (_dueTime != null)
-                      IconButton(
-                        tooltip: 'Clear time',
-                        onPressed: () => setState(() => _dueTime = null),
-                        icon: const Icon(Icons.clear_rounded),
-                      ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  !reminder.enabled
-                      ? 'Notifications are paused in Profile -> Reminders.'
-                      : (_dueTime != null
-                          ? 'Custom alert active: fires only at ${_dueTime!.format(context)} on due date (default alerts disabled).'
-                          : 'Default alerts: $dayBeforeStr day before & $endOfDayStr on due date. Set a custom time to override.'),
-                  style: textTheme.labelSmall,
+                const SizedBox(height: AppSpacing.md),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text('No due date (Inbox)'),
+                  subtitle: Text(
+                    _hasDueDate
+                        ? 'Scheduled task with automatic reminders'
+                        : 'Saved to Inbox without reminders. You can assign a date anytime.',
+                  ),
+                  value: !_hasDueDate,
+                  onChanged: (noDate) {
+                    setState(() {
+                      _hasDueDate = !noDate;
+                      if (!_hasDueDate) {
+                        _dueTime = null;
+                        _repeatMode = 'none';
+                      }
+                    });
+                  },
                 ),
+                if (_hasDueDate) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _pickDate,
+                          icon: const Icon(
+                            Icons.calendar_today_rounded,
+                            size: 18,
+                          ),
+                          label: Text(DateFormat('d MMM yyyy').format(_dueDate)),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _pickTime,
+                          icon: const Icon(Icons.schedule_rounded, size: 18),
+                          label: Text(
+                            _dueTime == null
+                                ? 'Custom reminder time'
+                                : _dueTime!.format(context),
+                          ),
+                        ),
+                      ),
+                      if (_dueTime != null)
+                        IconButton(
+                          tooltip: 'Clear time',
+                          onPressed: () => setState(() => _dueTime = null),
+                          icon: const Icon(Icons.clear_rounded),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    !reminder.enabled
+                        ? 'Notifications are paused in Profile -> Reminders.'
+                        : (_dueTime != null
+                            ? 'Custom alert active: fires only at ${_dueTime!.format(context)} on due date (default alerts disabled).'
+                            : 'Default alerts: $dayBeforeStr day before & $endOfDayStr on due date. Set a custom time to override.'),
+                    style: textTheme.labelSmall,
+                  ),
+                  if (!isEditing) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    Text('Repeat', style: textTheme.labelLarge),
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: _repeatModes.map((mode) {
+                        return ChoiceChip(
+                          label: Text(mode.label),
+                          selected: _repeatMode == mode.id,
+                          onSelected: (_) =>
+                              setState(() => _repeatMode = mode.id),
+                        );
+                      }).toList(),
+                    ),
+                    if (_repeatMode != 'none') ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text('Occurrences:', style: textTheme.labelMedium),
+                          for (final presetCount in const [7, 14, 30])
+                            ChoiceChip(
+                              label: Text('$presetCount'),
+                              selected: _repeatCount == presetCount,
+                              onSelected: (_) =>
+                                  setState(() => _repeatCount = presetCount),
+                            ),
+                          IconButton(
+                            tooltip: 'Decrease repeat count',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: _repeatCount > 2
+                                ? () => setState(() => _repeatCount--)
+                                : null,
+                            icon: const Icon(Icons.remove_circle_outline_rounded),
+                          ),
+                          Text(
+                            '$_repeatCount',
+                            style: textTheme.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Increase repeat count',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: _repeatCount < 60
+                                ? () => setState(() => _repeatCount++)
+                                : null,
+                            icon: const Icon(Icons.add_circle_outline_rounded),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        'Creates $_repeatCount $_repeatMode task${_repeatCount == 1 ? '' : 's'} starting ${DateFormat('d MMM yyyy').format(_dueDate)}.',
+                        style: textTheme.labelSmall,
+                      ),
+                    ],
+                  ],
+                ],
                 const SizedBox(height: AppSpacing.lg),
                 Text('Checklist / Syllabus Topics', style: textTheme.labelLarge),
                 const SizedBox(height: AppSpacing.sm),
@@ -433,26 +568,79 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final provider = context.read<TaskProvider>();
     final existing = widget.existing;
-    final id = existing?.id ?? _uuid.v4();
+    final title = _titleCtrl.text.trim();
+    final course = _courseCtrl.text.trim();
+    final notes = _notesCtrl.text.trim();
 
+    if (existing == null && _hasDueDate && _repeatMode != 'none') {
+      final frequency = switch (_repeatMode) {
+        'daily' => RecurrenceFrequency.daily,
+        'weekdays' => RecurrenceFrequency.weekly,
+        'weekly' => RecurrenceFrequency.weekly,
+        'monthly' => RecurrenceFrequency.monthly,
+        _ => RecurrenceFrequency.daily,
+      };
+      final weekdays = switch (_repeatMode) {
+        'weekdays' => const [1, 2, 3, 4, 5],
+        'weekly' => [_dueDate.weekday],
+        _ => const <int>[],
+      };
+      final spec = RecurringTaskSpec(
+        title: title,
+        courseOrCategory: course,
+        taskType: _type,
+        priority: _priority,
+        notes: notes,
+        subtasks: _subtasks.map((s) => s.title).toList(),
+        frequency: frequency,
+        startDate: _dueDate,
+        maxOccurrences: _repeatCount,
+        weekdays: weekdays,
+        dayOfMonth: _repeatMode == 'monthly' ? _dueDate.day : null,
+        times: _dueTime != null ? [(_dueTime!.hour, _dueTime!.minute)] : const [],
+      );
+      final expanded = RecurringTaskExpander.expand(
+        spec,
+        seriesId: _uuid.v4(),
+        createdAt: DateTime.now(),
+      );
+      final customized = expanded.tasks
+          .map(
+            (t) => t.copyWith(
+              customTypeId: _customTypeId,
+              customTypeLabel: _customTypeLabel,
+              customTypeIconKey: _customTypeIconKey,
+              isPinned: _isPinned,
+            ),
+          )
+          .toList();
+      await provider.addTasks(customized);
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+
+    final id = existing?.id ?? _uuid.v4();
     final item = TaskItem(
       id: id,
       notificationBaseId:
           existing?.notificationBaseId ?? TaskItem.stableBaseIdFromUuid(id),
-      title: _titleCtrl.text.trim(),
-      courseOrCategory: _courseCtrl.text.trim(),
+      title: title,
+      courseOrCategory: course,
       type: _type,
       customTypeId: _customTypeId,
       customTypeLabel: _customTypeLabel,
       customTypeIconKey: _customTypeIconKey,
       priority: _priority,
       dueDate: _dueDate,
-      dueHour: _dueTime?.hour,
-      dueMinute: _dueTime?.minute,
-      notes: _notesCtrl.text.trim(),
+      hasDueDate: _hasDueDate,
+      dueHour: _hasDueDate ? _dueTime?.hour : null,
+      dueMinute: _hasDueDate ? _dueTime?.minute : null,
+      notes: notes,
       subtasks: _subtasks,
       isCompleted: existing?.isCompleted ?? false,
       completedAt: existing?.completedAt,
+      markedIncomplete: existing?.markedIncomplete ?? false,
+      isPinned: _isPinned,
       createdAt: existing?.createdAt ?? DateTime.now(),
       seriesId: existing?.seriesId,
     );
