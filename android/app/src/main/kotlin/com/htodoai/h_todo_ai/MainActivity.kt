@@ -1,12 +1,15 @@
 package com.htodoai.h_todo_ai
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 class MainActivity : FlutterFragmentActivity() {
     companion object {
@@ -71,6 +74,69 @@ class MainActivity : FlutterFragmentActivity() {
                         val channelId = call.argument<String>("channelId")
                         openNotificationSettings(channelId)
                         result.success(null)
+                    }
+                    "getSupportedAbis" -> {
+                        result.success(Build.SUPPORTED_ABIS.toList())
+                    }
+                    "canRequestPackageInstalls" -> {
+                        val canInstall = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                            packageManager.canRequestPackageInstalls()
+                        result.success(canInstall)
+                    }
+                    "openInstallPermissionSettings" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            try {
+                                val settingsIntent = Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:$packageName")
+                                ).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                startActivity(settingsIntent)
+                            } catch (_: Throwable) {
+                                // Safely ignore if OEM strips unknown-sources settings screen.
+                            }
+                        }
+                        result.success(true)
+                    }
+                    "installApk" -> {
+                        val apkPath = call.argument<String>("path")
+                        if (apkPath.isNullOrBlank()) {
+                            result.error("MISSING_APK", "APK path is required", null)
+                            return@setMethodCallHandler
+                        }
+                        val apkFile = File(apkPath)
+                        if (!apkFile.exists() || apkFile.length() == 0L) {
+                            result.error("MISSING_APK", "Downloaded APK file does not exist", null)
+                            return@setMethodCallHandler
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                            !packageManager.canRequestPackageInstalls()
+                        ) {
+                            result.success("needs_permission")
+                            return@setMethodCallHandler
+                        }
+                        try {
+                            val contentUri = FileProvider.getUriForFile(
+                                this@MainActivity,
+                                "$packageName.apk_installer_provider",
+                                apkFile
+                            )
+                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(
+                                    contentUri,
+                                    "application/vnd.android.package-archive"
+                                )
+                                addFlags(
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                        Intent.FLAG_ACTIVITY_NEW_TASK
+                                )
+                            }
+                            startActivity(installIntent)
+                            result.success("launched")
+                        } catch (e: Exception) {
+                            result.error("INSTALL_FAILED", e.message, null)
+                        }
                     }
                     else -> result.notImplemented()
                 }

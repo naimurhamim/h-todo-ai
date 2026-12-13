@@ -71,13 +71,14 @@
 - **Offline-First & Built-In Focus Timer** — Plan, search, sort, pin priority tasks, multi-select for bulk actions, recover deleted tasks from 30-day `Recently Deleted`, and run Pomodoro focus/break sessions offline.
 - **Interactive Android Home Widgets & Exact Alarms** — Check off daily tasks and track deadlines from `Today & Tasks` and `Next Up Focus` home widgets, backed by 5 alert tones and `Mark Done` / `Snooze 1h` notification actions.
 - **Privacy & Optional Backup** — Lock the app with PIN or biometrics, export/import local JSON backups, or enable optional private Google Drive sync.
+- **One-Tap In-App Updates & OTA Patches** — Download and launch new APK releases directly inside the app with live progress, plus instant Shorebird over-the-air patches between full releases.
 - **Light & Dark Glass UI** — Clean Liquid Glass design tailored for everyday readability on Android.
 
 ---
 
 ## Installation
 
-1. Download the matching APK for your device (or the **Universal** build if unsure) from [GitHub Releases](https://github.com/naimurhamim/h-todo-ai/releases/latest) and install it on your Android device.
+1. Download the latest Universal APK (`H-TODO-AI-v1.5.1-universal.apk`) from [GitHub Releases](https://github.com/naimurhamim/h-todo-ai/releases/latest) and install it on your Android device.
 2. Start planning immediately offline — no login required.
 3. *(Optional)* Open **Profile -> AI API Keys** and follow the in-app **API Key Guidebook** to connect a free AI key in a couple of minutes.
 
