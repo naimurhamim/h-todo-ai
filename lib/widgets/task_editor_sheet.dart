@@ -264,9 +264,12 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                                 if (row2.isNotEmpty)
                                   const SizedBox(width: AppSpacing.sm),
                                 ActionChip(
-                                  avatar: const Icon(
-                                    Icons.expand_less_rounded,
-                                    size: 16,
+                                  avatar: const RotatedBox(
+                                    quarterTurns: 2,
+                                    child: Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      size: 16,
+                                    ),
                                   ),
                                   label: const Text('Less'),
                                   onPressed: () =>
@@ -285,7 +288,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                             const SizedBox(width: AppSpacing.sm),
                             ActionChip(
                               avatar: const Icon(
-                                Icons.expand_more_rounded,
+                                Icons.keyboard_arrow_down_rounded,
                                 size: 16,
                               ),
                               label: const Text('More'),
