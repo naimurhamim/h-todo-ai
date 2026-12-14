@@ -2,15 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../models/custom_task_type.dart';
 import '../models/task_item.dart';
-import '../providers/ai_settings_provider.dart';
-import '../providers/cloud_sync_provider.dart';
 import '../providers/task_provider.dart';
 import '../providers/update_provider.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/circular_progress_ring.dart';
-import '../widgets/focus_timer_sheet.dart';
 import '../widgets/glass_surface.dart';
 import '../widgets/notifications_sheet.dart';
 import '../widgets/task_card.dart';
@@ -18,108 +14,38 @@ import '../widgets/task_detail_sheet.dart';
 import '../widgets/task_editor_sheet.dart';
 import '../widgets/task_swipe_feedback.dart';
 
-/// Frosted glass daily overview with 7-day strip, progress ring, and countdown widgets.
-class OverviewScreen extends StatefulWidget {
+/// Frosted glass Today Dashboard with progress ring, focus stats, and next deadline widgets.
+class OverviewScreen extends StatelessWidget {
   const OverviewScreen({
     super.key,
     required this.onGoToPlan,
     required this.onGoToAiChat,
-    required this.onGoToProfile,
     required this.onGoToUpdate,
   });
 
   final VoidCallback onGoToPlan;
   final VoidCallback onGoToAiChat;
-  final VoidCallback onGoToProfile;
   final VoidCallback onGoToUpdate;
 
-  @override
-  State<OverviewScreen> createState() => _OverviewScreenState();
-}
-
-class _OverviewScreenState extends State<OverviewScreen> {
-  late DateTime _selectedDay;
-  String _filterKey = 'all';
-
-  @override
-  void initState() {
-    super.initState();
-    final now = DateTime.now();
-    _selectedDay = DateTime(now.year, now.month, now.day);
-  }
-
-  List<({String key, String label})> _buildDynamicFilters(
-    List<TaskItem> allTasks,
-    List<CustomTaskType> customTypes,
-    int incompleteCount,
-  ) {
-    final chips = <({String key, String label})>[
-      (key: 'all', label: 'All'),
-    ];
-    final presentBuiltIns = <TaskType>{};
-    final presentCustomIds = <String>{};
-    for (final t in allTasks) {
-      final cid = t.customTypeId?.trim();
-      if (cid != null && cid.isNotEmpty) {
-        presentCustomIds.add(cid);
-      } else {
-        presentBuiltIns.add(t.type);
-      }
-    }
-    for (final type in TaskType.values) {
-      if (presentBuiltIns.contains(type)) {
-        chips.add((key: 'type:${type.name}', label: type.label));
-      }
-    }
-    for (final custom in customTypes) {
-      if (presentCustomIds.contains(custom.id)) {
-        chips.add((key: 'custom:${custom.id}', label: custom.name));
-      }
-    }
-    chips.add((
-      key: 'incomplete',
-      label: incompleteCount > 0 ? 'Incomplete ($incompleteCount)' : 'Incomplete',
-    ));
-    chips.add((key: 'done', label: 'Done'));
-    return chips;
-  }
-
   DateTime _normalize(DateTime d) => DateTime(d.year, d.month, d.day);
-
-  List<DateTime> _weekDaysFor(DateTime anchor) {
-    final startOffset = anchor.weekday % 7; // Sunday = 0
-    final sunday = anchor.subtract(Duration(days: startOffset));
-    return List.generate(7, (i) => sunday.add(Duration(days: i)));
-  }
 
   @override
   Widget build(BuildContext context) {
     final taskProvider = context.watch<TaskProvider>();
-    final aiSettings = context.watch<AiSettingsProvider>();
-    final cloud = context.watch<CloudSyncProvider>();
     final updateProvider = context.watch<UpdateProvider>();
     final colors = context.appColors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final textTheme = Theme.of(context).textTheme;
     final wide = MediaQuery.sizeOf(context).width >= AppLayout.railBreakpoint;
 
     final now = DateTime.now();
     final today = _normalize(now);
     final tomorrow = today.add(const Duration(days: 1));
-    final weekDays = _weekDaysFor(_selectedDay);
 
     final incompleteCount = taskProvider.incompleteCount(today);
     final focusStats = taskProvider.computeFocusStats(now: now);
-    final filterChips = _buildDynamicFilters(
-      taskProvider.tasks,
-      taskProvider.customTaskTypes,
-      incompleteCount,
-    );
-    final activeFilterKey =
-        filterChips.any((c) => c.key == _filterKey) ? _filterKey : 'all';
 
-    final dayTasks = taskProvider.tasks
-        .where((t) => t.hasDueDate && _normalize(t.dueDate) == _selectedDay)
+    final todayTasks = taskProvider.tasks
+        .where((t) => t.hasDueDate && _normalize(t.dueDate) == today)
         .toList()
       ..sort((a, b) {
         if (a.isCompleted != b.isCompleted) return a.isCompleted ? 1 : -1;
@@ -129,42 +55,13 @@ class _OverviewScreenState extends State<OverviewScreen> {
         return a.priority.index.compareTo(b.priority.index);
       });
 
-    final List<TaskItem> filteredDayTasks;
-    if (activeFilterKey == 'incomplete') {
-      filteredDayTasks = taskProvider.tasks
-          .where((t) => t.isInIncompleteSection(today))
-          .toList()
-        ..sort((a, b) {
-          final d = a.dueDate.compareTo(b.dueDate);
-          if (d != 0) return d;
-          return a.priority.index.compareTo(b.priority.index);
-        });
-    } else if (activeFilterKey == 'done') {
-      filteredDayTasks = dayTasks.where((t) => t.isCompleted).toList();
-    } else if (activeFilterKey.startsWith('type:')) {
-      final typeName = activeFilterKey.substring(5);
-      filteredDayTasks = dayTasks
-          .where(
-            (t) =>
-                (t.customTypeId == null || t.customTypeId!.isEmpty) &&
-                t.type.name == typeName,
-          )
-          .toList();
-    } else if (activeFilterKey.startsWith('custom:')) {
-      final cid = activeFilterKey.substring(7);
-      filteredDayTasks =
-          dayTasks.where((t) => t.customTypeId?.trim() == cid).toList();
-    } else {
-      filteredDayTasks = dayTasks;
-    }
-
-    final dayTotal = dayTasks.length;
-    final dayCompleted = dayTasks.where((t) => t.isCompleted).length;
-    final dayRatio = dayTotal == 0
+    final todayTotal = todayTasks.length;
+    final todayCompleted = todayTasks.where((t) => t.isCompleted).length;
+    final todayRatio = todayTotal == 0
         ? (taskProvider.tasks.isEmpty
             ? 0.0
             : taskProvider.completedCount / taskProvider.tasks.length)
-        : dayCompleted / dayTotal;
+        : todayCompleted / todayTotal;
 
     int sortByDueAndPriority(TaskItem a, TaskItem b) {
       final d = _normalize(a.dueDate).compareTo(_normalize(b.dueDate));
@@ -242,35 +139,30 @@ class _OverviewScreenState extends State<OverviewScreen> {
             children: [
               Row(
                 children: [
-                  _UserAvatarButton(
-                    photoUrl: cloud.userPhotoUrl,
-                    name: cloud.userName ?? cloud.userEmail,
-                    onTap: widget.onGoToProfile,
-                  ),
                   Expanded(
-                    child: Text(
-                      'Overview',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Overview',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          DateFormat('EEEE, d MMM').format(today),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  GlassCircleButton(
-                    icon: isDark
-                        ? Icons.light_mode_outlined
-                        : Icons.dark_mode_outlined,
-                    tooltip: isDark
-                        ? 'Switch to Light theme'
-                        : 'Switch to Dark theme',
-                    size: 42,
-                    onTap: () => aiSettings.setThemeMode(
-                      isDark ? ThemeMode.light : ThemeMode.dark,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
                   GlassCircleButton(
                     icon: Icons.notifications_none_rounded,
                     tooltip: 'Notifications',
@@ -280,98 +172,10 @@ class _OverviewScreenState extends State<OverviewScreen> {
                     size: 42,
                     onTap: () => NotificationsSheet.show(
                       context,
-                      onOpenUpdate: widget.onGoToUpdate,
+                      onOpenUpdate: onGoToUpdate,
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Row(
-                children: weekDays.map((day) {
-                  final selected = day == _selectedDay;
-                  final isToday = day == today;
-                  return Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: selected
-                          ? GlassContainer(
-                              borderRadius: AppRadius.md,
-                              blur: 0,
-                              elevated: true,
-                              borderColor: colors.glassBorder,
-                              onTap: () => setState(() => _selectedDay = day),
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              child: Column(
-                                children: [
-                                  Text(
-                                    DateFormat('E')
-                                        .format(day)
-                                        .substring(0, 2),
-                                    style: textTheme.labelSmall?.copyWith(
-                                      color: colors.textSecondary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${day.day}',
-                                    style: textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          : InkWell(
-                              onTap: () => setState(() => _selectedDay = day),
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 10),
-                                child: Column(
-                                  children: [
-                                    Text(
-                                      DateFormat('E')
-                                          .format(day)
-                                          .substring(0, 2),
-                                      style: textTheme.labelSmall?.copyWith(
-                                        color: colors.textSecondary,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      '${day.day}',
-                                      style: textTheme.titleSmall?.copyWith(
-                                        fontWeight: isToday
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              SizedBox(
-                height: 42,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: filterChips.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(width: AppSpacing.sm),
-                  itemBuilder: (context, index) {
-                    final chip = filterChips[index];
-                    return _FilterPill(
-                      label: chip.label,
-                      selected: activeFilterKey == chip.key,
-                      onTap: () => setState(() => _filterKey = chip.key),
-                    );
-                  },
-                ),
               ),
               const SizedBox(height: AppSpacing.md),
               GlassContainer(
@@ -394,10 +198,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Text(
-                                    _selectedDay == today
-                                        ? "Today's Progress"
-                                        : DateFormat('d MMM Progress')
-                                            .format(_selectedDay),
+                                    "Today's Progress",
                                     style: textTheme.bodySmall?.copyWith(
                                       color: colors.textSecondary,
                                       fontWeight: FontWeight.w500,
@@ -442,9 +243,9 @@ class _OverviewScreenState extends State<OverviewScreen> {
                                 textBaseline: TextBaseline.alphabetic,
                                 children: [
                                   Text(
-                                    dayTotal == 0
+                                    todayTotal == 0
                                         ? '${taskProvider.completedCount}'
-                                        : '$dayCompleted',
+                                        : '$todayCompleted',
                                     style: textTheme.headlineMedium?.copyWith(
                                       fontWeight: FontWeight.w700,
                                       color: colors.textPrimary,
@@ -452,9 +253,9 @@ class _OverviewScreenState extends State<OverviewScreen> {
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    dayTotal == 0
+                                    todayTotal == 0
                                         ? '/${taskProvider.tasks.length} tasks'
-                                        : '/$dayTotal tasks',
+                                        : '/$todayTotal tasks',
                                     style: textTheme.bodyMedium?.copyWith(
                                       color: colors.textSecondary,
                                     ),
@@ -465,11 +266,11 @@ class _OverviewScreenState extends State<OverviewScreen> {
                           ),
                         ),
                         CircularProgressRing(
-                          progress: dayRatio,
+                          progress: todayRatio,
                           size: 76,
                           strokeWidth: 7,
                           centerChild: Text(
-                            '${(dayRatio * 100).round()}%',
+                            '${(todayRatio * 100).round()}%',
                             style: textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                               color: colors.textPrimary,
@@ -518,7 +319,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
                       now: now,
                       onTap: nextTask != null
                           ? () => TaskDetailSheet.show(context, nextTask.id)
-                          : widget.onGoToAiChat,
+                          : onGoToAiChat,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.md),
@@ -528,42 +329,51 @@ class _OverviewScreenState extends State<OverviewScreen> {
                       scopeLabel: upcomingScopeLabel,
                       onOpenTask: (id) => TaskDetailSheet.show(context, id),
                       onOpenCard: upcomingPreviewTasks.isNotEmpty
-                          ? widget.onGoToPlan
-                          : widget.onGoToAiChat,
+                          ? onGoToPlan
+                          : onGoToAiChat,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: AppSpacing.xl),
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
                 children: [
-                  Expanded(
-                    child: Text(
-                      activeFilterKey == 'incomplete'
-                          ? 'Incomplete Tasks ($incompleteCount)'
-                          : (_selectedDay == today
-                              ? "Today's Tasks"
-                              : DateFormat('EEE, d MMM').format(_selectedDay)),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  Text(
+                    "Today's Tasks",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  GlassPillButton(
-                    icon: Icons.add_rounded,
-                    label: 'Add',
-                    onTap: () => TaskEditorSheet.show(
-                      context,
-                      initialDate: _selectedDay,
-                    ),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      if (incompleteCount > 0)
+                        GlassPillButton(
+                          icon: Icons.history_toggle_off_rounded,
+                          label: 'Incomplete ($incompleteCount)',
+                          onTap: onGoToPlan,
+                        ),
+                      GlassPillButton(
+                        icon: Icons.add_rounded,
+                        label: 'Add',
+                        onTap: () => TaskEditorSheet.show(
+                          context,
+                          initialDate: today,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
-              if (filteredDayTasks.isEmpty)
+              if (todayTasks.isEmpty)
                 GlassContainer(
                   borderRadius: AppRadius.lg,
                   blur: 0,
@@ -577,18 +387,14 @@ class _OverviewScreenState extends State<OverviewScreen> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Text(
-                        activeFilterKey == 'incomplete'
-                            ? 'No incomplete tasks'
-                            : 'No tasks scheduled for this view',
+                        'No tasks scheduled for today',
                         style: textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        activeFilterKey == 'incomplete'
-                            ? 'Missed tasks and left-swiped items stay organized here.'
-                            : 'Use Auto-Plan to paste a class or work schedule, or add a task manually.',
+                        'Use Auto-Plan to paste a class or work schedule, or add a task manually.',
                         textAlign: TextAlign.center,
                         style: textTheme.bodySmall,
                       ),
@@ -597,158 +403,53 @@ class _OverviewScreenState extends State<OverviewScreen> {
                         icon: Icons.auto_awesome_rounded,
                         iconColor: colors.primary,
                         label: 'Open AI Auto-Plan',
-                        onTap: widget.onGoToAiChat,
+                        onTap: onGoToAiChat,
                       ),
                     ],
                   ),
                 )
               else
-                for (var i = 0; i < filteredDayTasks.length; i++) ...[
+                for (var i = 0; i < todayTasks.length; i++) ...[
                   if (i > 0) const SizedBox(height: AppSpacing.sm),
                   TaskCard(
-                    task: filteredDayTasks[i],
+                    task: todayTasks[i],
                     onToggleComplete: () =>
-                        taskProvider.toggleTaskComplete(filteredDayTasks[i].id),
+                        taskProvider.toggleTaskComplete(todayTasks[i].id),
                     onToggleSubtask: (subId) =>
                         taskProvider.toggleSubtaskComplete(
-                      filteredDayTasks[i].id,
+                      todayTasks[i].id,
                       subId,
                     ),
                     onTogglePin: () =>
-                        taskProvider.toggleTaskPin(filteredDayTasks[i].id),
-                    onStartFocus: () => FocusTimerSheet.show(
-                      context,
-                      task: filteredDayTasks[i],
-                    ),
+                        taskProvider.toggleTaskPin(todayTasks[i].id),
                     onDelete: () =>
-                        taskProvider.deleteTask(filteredDayTasks[i].id),
+                        taskProvider.deleteTask(todayTasks[i].id),
                     onSwipeComplete: () =>
                         TaskSwipeFeedback.handleSwipeComplete(
                       context,
                       taskProvider,
-                      filteredDayTasks[i],
+                      todayTasks[i],
                     ),
                     onSwipeIncomplete: () =>
                         TaskSwipeFeedback.handleSwipeIncomplete(
                       context,
                       taskProvider,
-                      filteredDayTasks[i],
+                      todayTasks[i],
                     ),
-                    onMoveToToday:
-                        filteredDayTasks[i].isInIncompleteSection(today)
-                            ? () => TaskSwipeFeedback.handleMoveToToday(
-                                  context,
-                                  taskProvider,
-                                  filteredDayTasks[i],
-                                )
-                            : null,
+                    onMoveToToday: todayTasks[i].isInIncompleteSection(today)
+                        ? () => TaskSwipeFeedback.handleMoveToToday(
+                              context,
+                              taskProvider,
+                              todayTasks[i],
+                            )
+                        : null,
                     onTap: () =>
-                        TaskDetailSheet.show(context, filteredDayTasks[i].id),
+                        TaskDetailSheet.show(context, todayTasks[i].id),
                   ),
                 ],
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _UserAvatarButton extends StatelessWidget {
-  const _UserAvatarButton({
-    required this.photoUrl,
-    required this.name,
-    required this.onTap,
-  });
-
-  final String? photoUrl;
-  final String? name;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final hasPhoto = photoUrl != null && photoUrl!.isNotEmpty;
-    final initial = (name != null && name!.trim().isNotEmpty)
-        ? name!.trim().substring(0, 1).toUpperCase()
-        : null;
-
-    return Semantics(
-      label: 'Open Profile & Settings',
-      button: true,
-      child: GlassContainer(
-        borderRadius: AppRadius.pill,
-        blur: 0,
-        elevated: true,
-        onTap: onTap,
-        child: SizedBox(
-          width: 46,
-          height: 46,
-          child: hasPhoto
-              ? ClipOval(
-                  child: Image.network(
-                    photoUrl!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const AppLogoMark(size: 46),
-                  ),
-                )
-              : (initial != null
-                  ? Center(
-                      child: Text(
-                        initial,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: colors.textPrimary,
-                            ),
-                      ),
-                    )
-                  : const AppLogoMark(size: 46)),
-        ),
-      ),
-    );
-  }
-}
-
-class _FilterPill extends StatelessWidget {
-  const _FilterPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return GlassContainer(
-      borderRadius: AppRadius.pill,
-      blur: 0,
-      elevated: selected,
-      borderColor: selected ? colors.primary : colors.glassBorder,
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: colors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-          const SizedBox(width: 6),
-          Icon(
-            selected
-                ? Icons.check_circle_outline_rounded
-                : Icons.radio_button_unchecked_rounded,
-            size: 15,
-            color: selected ? colors.primary : colors.textSecondary,
-          ),
-        ],
       ),
     );
   }

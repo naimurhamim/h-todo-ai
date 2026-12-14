@@ -185,7 +185,6 @@ class _HomeShellState extends State<HomeShell> {
           key: const ValueKey(0),
           onGoToPlan: () => _selectTab(1),
           onGoToAiChat: () => _selectTab(2),
-          onGoToProfile: () => _selectTab(3),
           onGoToUpdate: _openCheckForUpdates,
         );
       case 1:

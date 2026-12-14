@@ -23,7 +23,6 @@ class TaskCard extends StatefulWidget {
     this.onMoveToToday,
     this.onLongPress,
     this.onTogglePin,
-    this.onStartFocus,
     this.selectionMode = false,
     this.isSelected = false,
     this.compact = false,
@@ -39,7 +38,6 @@ class TaskCard extends StatefulWidget {
   final VoidCallback? onMoveToToday;
   final VoidCallback? onLongPress;
   final VoidCallback? onTogglePin;
-  final VoidCallback? onStartFocus;
   final bool selectionMode;
   final bool isSelected;
   final bool compact;
@@ -58,13 +56,10 @@ class _TaskCardState extends State<TaskCard> {
     final task = widget.task;
     final done = task.isCompleted;
     final completedSubtasks = task.subtasks.where((s) => s.isCompleted).length;
-    final canExpand = !widget.compact &&
-        !widget.selectionMode &&
-        (task.subtasks.isNotEmpty ||
-            task.notes.trim().isNotEmpty ||
-            widget.onDelete != null ||
-            widget.onTogglePin != null ||
-            widget.onStartFocus != null);
+    final hasExpandableContent =
+        task.subtasks.isNotEmpty || task.notes.trim().isNotEmpty;
+    final canExpand =
+        !widget.compact && !widget.selectionMode && hasExpandableContent;
 
     final card = GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -323,9 +318,7 @@ class _TaskCardState extends State<TaskCard> {
               secondChild: _ExpandedDropSection(
                 task: task,
                 onToggleSubtask: widget.onToggleSubtask,
-                onOpenDetail: widget.onTap,
                 onTogglePin: widget.onTogglePin,
-                onStartFocus: widget.onStartFocus,
                 onDelete: widget.onDelete,
               ),
               crossFadeState: _expanded
@@ -483,17 +476,13 @@ class _ExpandedDropSection extends StatelessWidget {
   const _ExpandedDropSection({
     required this.task,
     required this.onToggleSubtask,
-    required this.onOpenDetail,
     required this.onTogglePin,
-    required this.onStartFocus,
     required this.onDelete,
   });
 
   final TaskItem task;
   final void Function(String subtaskId)? onToggleSubtask;
-  final VoidCallback onOpenDetail;
   final VoidCallback? onTogglePin;
-  final VoidCallback? onStartFocus;
   final VoidCallback? onDelete;
 
   @override
@@ -559,56 +548,40 @@ class _ExpandedDropSection extends StatelessWidget {
               style: textTheme.bodySmall?.copyWith(color: colors.textSecondary),
             ),
           ],
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: 2,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              TextButton.icon(
-                onPressed: onOpenDetail,
-                icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                label: const Text('Details'),
-              ),
-              if (onStartFocus != null)
-                TextButton.icon(
-                  onPressed: onStartFocus,
-                  icon: Icon(
-                    Icons.timer_outlined,
-                    size: 16,
-                    color: colors.primary,
+          if (onTogglePin != null || onDelete != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (onTogglePin != null)
+                  TextButton.icon(
+                    onPressed: onTogglePin,
+                    icon: Icon(
+                      task.isPinned
+                          ? Icons.push_pin_rounded
+                          : Icons.push_pin_outlined,
+                      size: 16,
+                    ),
+                    label: Text(task.isPinned ? 'Unpin' : 'Pin'),
                   ),
-                  label: Text(
-                    'Focus',
-                    style: TextStyle(color: colors.primary),
+                if (onDelete != null)
+                  TextButton.icon(
+                    onPressed: onDelete,
+                    icon: Icon(
+                      Icons.delete_outline_rounded,
+                      size: 16,
+                      color: colors.danger,
+                    ),
+                    label: Text(
+                      'Delete',
+                      style: TextStyle(color: colors.danger),
+                    ),
                   ),
-                ),
-              if (onTogglePin != null)
-                TextButton.icon(
-                  onPressed: onTogglePin,
-                  icon: Icon(
-                    task.isPinned
-                        ? Icons.push_pin_rounded
-                        : Icons.push_pin_outlined,
-                    size: 16,
-                  ),
-                  label: Text(task.isPinned ? 'Unpin' : 'Pin'),
-                ),
-              if (onDelete != null)
-                TextButton.icon(
-                  onPressed: onDelete,
-                  icon: Icon(
-                    Icons.delete_outline_rounded,
-                    size: 16,
-                    color: colors.danger,
-                  ),
-                  label: Text(
-                    'Delete',
-                    style: TextStyle(color: colors.danger),
-                  ),
-                ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
       ),
     );

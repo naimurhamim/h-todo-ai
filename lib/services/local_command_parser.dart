@@ -46,18 +46,6 @@ abstract final class LocalCommandParser {
       kind: ChatPresetKind.instantQa,
     ),
     ChatPreset(
-      id: 'qa_week',
-      label: 'This Week',
-      command: 'Show tasks for this week',
-      kind: ChatPresetKind.instantQa,
-    ),
-    ChatPreset(
-      id: 'qa_next',
-      label: 'Next Due',
-      command: 'What is my next deadline?',
-      kind: ChatPresetKind.instantQa,
-    ),
-    ChatPreset(
       id: 'qa_overdue',
       label: 'Overdue',
       command: 'Show overdue tasks',
@@ -70,12 +58,6 @@ abstract final class LocalCommandParser {
       kind: ChatPresetKind.instantQa,
     ),
     ChatPreset(
-      id: 'qa_reminders',
-      label: 'Reminders',
-      command: 'Show reminder settings',
-      kind: ChatPresetKind.instantQa,
-    ),
-    ChatPreset(
       id: 'tpl_quick',
       label: 'Quick Task',
       command: 'Tomorrow 10:00 AM ',
@@ -85,42 +67,6 @@ abstract final class LocalCommandParser {
       id: 'tpl_daily',
       label: 'Daily Routine',
       command: 'Daily 8:00 AM Study for 30 days',
-      kind: ChatPresetKind.template,
-    ),
-    ChatPreset(
-      id: 'tpl_twice',
-      label: 'Twice Daily',
-      command: 'Daily 8:00 AM & 9:00 PM Revision for 40 days',
-      kind: ChatPresetKind.template,
-    ),
-    ChatPreset(
-      id: 'tpl_weekly',
-      label: 'Weekly',
-      command: 'Every Sun, Tue, Thu 9:00 AM Class for 3 months',
-      kind: ChatPresetKind.template,
-    ),
-    ChatPreset(
-      id: 'tpl_monthly',
-      label: 'Monthly',
-      command: 'Every month on 1st 10:00 AM Bill for 6 months',
-      kind: ChatPresetKind.template,
-    ),
-    ChatPreset(
-      id: 'tpl_postpone',
-      label: 'Postpone Today',
-      command: "Postpone today's tasks by 1 day",
-      kind: ChatPresetKind.template,
-    ),
-    ChatPreset(
-      id: 'tpl_clear_done',
-      label: 'Clear Done',
-      command: 'Delete all completed tasks',
-      kind: ChatPresetKind.template,
-    ),
-    ChatPreset(
-      id: 'tpl_pause_alerts',
-      label: 'Pause Alerts',
-      command: 'Pause reminders',
       kind: ChatPresetKind.template,
     ),
   ];

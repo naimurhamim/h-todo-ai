@@ -50,6 +50,15 @@ class TaskEditorSheet extends StatefulWidget {
 
 class _TaskEditorSheetState extends State<TaskEditorSheet> {
   static const _uuid = Uuid();
+  static const List<TaskType> _coreTypes = [
+    TaskType.task,
+    TaskType.study,
+    TaskType.work,
+    TaskType.assignment,
+    TaskType.exam,
+    TaskType.meeting,
+    TaskType.personal,
+  ];
   static const List<({String id, String label})> _repeatModes = [
     (id: 'none', label: 'None'),
     (id: 'daily', label: 'Daily'),
@@ -73,6 +82,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
   late bool _hasDueDate;
   TimeOfDay? _dueTime;
   late bool _isPinned;
+  late bool _showAllTypes;
   String _repeatMode = 'none';
   int _repeatCount = 7;
   late List<SubTaskItem> _subtasks;
@@ -97,6 +107,8 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
         ? TimeOfDay(hour: e.dueHour!, minute: e.dueMinute!)
         : null;
     _isPinned = e?.isPinned ?? false;
+    _showAllTypes = (_customTypeId == null || _customTypeId!.isEmpty) &&
+        !_coreTypes.contains(_type);
     _subtasks = List<SubTaskItem>.from(e?.subtasks ?? const []);
   }
 
@@ -124,6 +136,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
     );
     final isEditing = widget.existing != null;
 
+    final visibleBuiltIns = _showAllTypes ? TaskType.values : _coreTypes;
     final entries = <_TypeChipEntry>[
       for (final custom in customTypes)
         _TypeChipEntry.custom(
@@ -131,14 +144,14 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
           icon: customTypeIconByKey(custom.iconKey),
           label: custom.name,
         ),
-      for (final builtIn in TaskType.values)
+      for (final builtIn in visibleBuiltIns)
         _TypeChipEntry.builtIn(
           taskType: builtIn,
           icon: taskTypeIcon(builtIn),
           label: builtIn.label,
         ),
     ];
-    final split = (entries.length + 1) ~/ 2;
+    final split = _showAllTypes ? (entries.length + 1) ~/ 2 : entries.length;
     final row1 = entries.sublist(0, split);
     final row2 = entries.sublist(split);
 
@@ -229,28 +242,58 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                 const SizedBox(height: AppSpacing.xs),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          for (var i = 0; i < row1.length; i++) ...[
-                            if (i > 0) const SizedBox(width: AppSpacing.sm),
-                            _buildTypeChip(row1[i]),
+                  child: _showAllTypes
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                for (var i = 0; i < row1.length; i++) ...[
+                                  if (i > 0) const SizedBox(width: AppSpacing.sm),
+                                  _buildTypeChip(row1[i]),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Row(
+                              children: [
+                                for (var i = 0; i < row2.length; i++) ...[
+                                  if (i > 0) const SizedBox(width: AppSpacing.sm),
+                                  _buildTypeChip(row2[i]),
+                                ],
+                                if (row2.isNotEmpty)
+                                  const SizedBox(width: AppSpacing.sm),
+                                ActionChip(
+                                  avatar: const Icon(
+                                    Icons.expand_less_rounded,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Less'),
+                                  onPressed: () =>
+                                      setState(() => _showAllTypes = false),
+                                ),
+                              ],
+                            ),
                           ],
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Row(
-                        children: [
-                          for (var i = 0; i < row2.length; i++) ...[
-                            if (i > 0) const SizedBox(width: AppSpacing.sm),
-                            _buildTypeChip(row2[i]),
+                        )
+                      : Row(
+                          children: [
+                            for (var i = 0; i < entries.length; i++) ...[
+                              if (i > 0) const SizedBox(width: AppSpacing.sm),
+                              _buildTypeChip(entries[i]),
+                            ],
+                            const SizedBox(width: AppSpacing.sm),
+                            ActionChip(
+                              avatar: const Icon(
+                                Icons.expand_more_rounded,
+                                size: 16,
+                              ),
+                              label: const Text('More'),
+                              onPressed: () =>
+                                  setState(() => _showAllTypes = true),
+                            ),
                           ],
-                        ],
-                      ),
-                    ],
-                  ),
+                        ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 Text('Priority', style: textTheme.labelLarge),
@@ -266,18 +309,6 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                         selected: _priority == p,
                         onSelected: (_) => setState(() => _priority = p),
                       ),
-                    FilterChip(
-                      avatar: Icon(
-                        _isPinned
-                            ? Icons.push_pin_rounded
-                            : Icons.push_pin_outlined,
-                        size: 16,
-                      ),
-                      label: const Text('Pin to top'),
-                      selected: _isPinned,
-                      showCheckmark: false,
-                      onSelected: (v) => setState(() => _isPinned = v),
-                    ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),

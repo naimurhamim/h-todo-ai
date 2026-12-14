@@ -61,12 +61,14 @@ abstract final class TaskSwipeFeedback {
     required IconData icon,
     required String message,
     required Future<void> Function() onUndo,
+    Duration duration = const Duration(seconds: 5),
   }) {
     _showTopUndoPopup(
       context,
       icon: icon,
       message: message,
       onUndo: onUndo,
+      duration: duration,
     );
   }
 
@@ -83,6 +85,7 @@ abstract final class TaskSwipeFeedback {
     required IconData icon,
     required String message,
     required Future<void> Function() onUndo,
+    Duration duration = const Duration(seconds: 5),
   }) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
@@ -121,6 +124,7 @@ abstract final class TaskSwipeFeedback {
                   child: _TopSwipeUndoToast(
                     icon: icon,
                     message: message,
+                    duration: duration,
                     onUndo: () {
                       removeEntry();
                       onUndo();
@@ -144,12 +148,14 @@ class _TopSwipeUndoToast extends StatefulWidget {
   const _TopSwipeUndoToast({
     required this.icon,
     required this.message,
+    required this.duration,
     required this.onUndo,
     required this.onOk,
   });
 
   final IconData icon;
   final String message;
+  final Duration duration;
   final VoidCallback onUndo;
   final VoidCallback onOk;
 
@@ -163,7 +169,7 @@ class _TopSwipeUndoToastState extends State<_TopSwipeUndoToast> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(seconds: 5), () {
+    _timer = Timer(widget.duration, () {
       if (mounted) {
         widget.onOk();
       }

@@ -7,7 +7,6 @@ import '../models/task_item.dart';
 import '../providers/task_provider.dart';
 import '../services/ics_export_service.dart';
 import '../theme/app_tokens.dart';
-import '../widgets/focus_timer_sheet.dart';
 import '../widgets/glass_surface.dart';
 import '../widgets/task_card.dart';
 import '../widgets/task_detail_sheet.dart';
@@ -999,11 +998,7 @@ class _TasksScreenState extends State<TasksScreen> {
                 ),
               ),
             ],
-            SizedBox(
-              height: (_timelineMode || showFlatAccumulated)
-                  ? AppSpacing.md
-                  : AppSpacing.lg,
-            ),
+            const SizedBox(height: AppSpacing.md),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -1036,13 +1031,6 @@ class _TasksScreenState extends State<TasksScreen> {
                         onTap: _jumpToToday,
                       ),
                     GlassPillButton(
-                      icon: Icons.auto_awesome_rounded,
-                      iconColor: colors.primary,
-                      label: 'Auto-Plan',
-                      selected: true,
-                      onTap: widget.onGoToAiChat,
-                    ),
-                    GlassPillButton(
                       icon: Icons.add_rounded,
                       label: 'Add',
                       onTap: () => TaskEditorSheet.show(
@@ -1073,7 +1061,6 @@ class _TasksScreenState extends State<TasksScreen> {
         onToggleSubtask: (subId) =>
             taskProvider.toggleSubtaskComplete(item.id, subId),
         onTogglePin: () => taskProvider.toggleTaskPin(item.id),
-        onStartFocus: () => FocusTimerSheet.show(context, task: item),
         onDelete: () => taskProvider.deleteTask(item.id),
         onSwipeComplete: () =>
             TaskSwipeFeedback.handleSwipeComplete(context, taskProvider, item),

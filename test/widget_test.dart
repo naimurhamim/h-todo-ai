@@ -310,12 +310,9 @@ void main() {
       findsOneWidget,
     );
 
-    // Overview Theme Toggle beside Notification Bell.
-    final toDarkBtn = find.byTooltip('Switch to Dark theme');
-    expect(toDarkBtn, findsOneWidget);
-    await tester.tap(toDarkBtn);
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Switch to Light theme'), findsOneWidget);
+    // Overview stays minimal without duplicate top-bar theme toggle or profile avatar.
+    expect(find.byTooltip('Switch to Dark theme'), findsNothing);
+    expect(find.bySemanticsLabel('Open Profile & Settings'), findsNothing);
 
     // Tapping Notifications bell opens NotificationsSheet with Today & Tomorrow panels.
     await tester.tap(bellFinder);
@@ -450,9 +447,25 @@ void main() {
     );
     expect(find.byTooltip('Copy message'), findsNWidgets(2));
 
-    // Profile displays About, Check for Updates, and Developer card.
+    // Profile displays Appearance theme switch, About, Check for Updates, and Developer card.
     await tester.tap(find.bySemanticsLabel('Profile'));
     await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Appearance'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.text('Appearance'))).brightness,
+      Brightness.dark,
+    );
+    await tester.tap(find.text('Light'));
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.text('Appearance'))).brightness,
+      Brightness.light,
+    );
+
     expect(find.text('Check for Updates'), findsOneWidget);
     expect(find.text('MD Naimur Rashid'), findsOneWidget);
     expect(find.text('naimurrashid.dev'), findsOneWidget);
@@ -753,6 +766,13 @@ void main() {
       ),
       findsOneWidget,
     );
+    // Presets start collapsed by default; tapping the bolt toggle reveals all 6 core presets.
+    expect(find.byTooltip('Show quick presets'), findsOneWidget);
+    expect(find.text('Quick Task'), findsNothing);
+
+    await tester.tap(find.byTooltip('Show quick presets'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Hide quick presets'), findsOneWidget);
     expect(find.text('Today'), findsOneWidget);
 
     await tester.tap(find.text('Today'));
@@ -894,6 +914,11 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('More'), findsOneWidget);
+    await tester.ensureVisible(find.text('More'));
+    await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
 
     expect(find.text('Mail'), findsOneWidget);
@@ -1067,16 +1092,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Overview shows streak pill and only present categories (Exam, Assignment), not empty Lab.
+    // Overview Today Dashboard shows streak pill, Today's date, and today's tasks without filter clutter.
     expect(find.text('1d streak • 1 wk'), findsOneWidget);
-    expect(find.text('Exam'), findsWidgets);
-    expect(find.text('Assignment'), findsWidgets);
-    expect(find.text('Lab'), findsNothing);
-
-    await tester.tap(find.text('Exam').first);
-    await tester.pumpAndSettle();
+    expect(find.text(DateFormat('EEEE, d MMM').format(today)), findsOneWidget);
     expect(find.text('Final Quantum Exam'), findsWidgets);
-    expect(find.text('Submitted Essay'), findsNothing);
+    expect(find.text('Submitted Essay'), findsWidgets);
+    expect(find.text('All'), findsNothing);
 
     // Plan Your Day search filters tasks live.
     await tester.tap(find.bySemanticsLabel('Plan').first);
@@ -1102,7 +1123,8 @@ void main() {
     expect(find.text('Pulse'), findsOneWidget);
     expect(find.text('Silent'), findsOneWidget);
     expect(find.text('Preview'), findsOneWidget);
-    expect(find.text('System Sound'), findsOneWidget);
+    expect(find.text('Send Test Notification'), findsOneWidget);
+    expect(find.text('System Sound'), findsNothing);
 
     await tester.ensureVisible(find.text('Chime'));
     await tester.tap(find.text('Chime'));

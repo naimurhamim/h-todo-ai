@@ -8,7 +8,6 @@ import '../providers/cloud_sync_provider.dart';
 import '../providers/security_provider.dart';
 import '../providers/task_provider.dart';
 import '../providers/update_provider.dart';
-import '../services/home_widget_service.dart';
 import '../services/notification_service.dart';
 import '../services/update_service.dart';
 import '../theme/app_tokens.dart';
@@ -178,13 +177,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ),
-                  if (security.hasPin)
-                    GlassCircleButton(
-                      icon: Icons.lock_outline_rounded,
-                      tooltip: 'Lock app now',
-                      onTap: security.lockNow,
-                    )
-                  else if (cloud.isSignedIn)
+                  if (cloud.isSignedIn)
                     GlassCircleButton(
                       icon: Icons.logout_rounded,
                       tooltip: 'Sign out',
@@ -917,6 +910,27 @@ class _RemindersPanel extends StatelessWidget {
                         ),
                       ),
                     ),
+                    TextButton.icon(
+                      onPressed: () async {
+                        final msg = await notifications.previewSound(
+                          reminder.notificationSound,
+                        );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(msg)),
+                          );
+                        }
+                      },
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                      ),
+                      icon: const Icon(Icons.volume_up_outlined, size: 17),
+                      label: const Text('Preview'),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 2),
@@ -950,52 +964,11 @@ class _RemindersPanel extends StatelessWidget {
                             onReschedule:
                                 taskProvider.rescheduleAllNotifications,
                           );
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final msg = await notifications.previewSound(
-                            reminder.notificationSound,
-                          );
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(msg)),
-                            );
+                          if (option.id != 'silent') {
+                            await notifications.previewSound(option.id);
                           }
                         },
-                        icon: const Icon(Icons.volume_up_outlined, size: 17),
-                        label: const Text(
-                          'Preview',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          await HomeWidgetService
-                              .openNotificationChannelSettings(
-                            NotificationService.channelIdForSound(
-                              reminder.notificationSound,
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.tune_rounded, size: 17),
-                        label: const Text(
-                          'System Sound',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ],
